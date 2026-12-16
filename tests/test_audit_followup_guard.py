@@ -159,6 +159,36 @@ class AuditFollowupGuardTests(unittest.TestCase):
             check=False,
         )
 
+    def test_initial_ledger_read_only_check_needs_no_before_image(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "ledger.md"
+            for count in (5, 0):
+                content = ledger_text()
+                if count == 0:
+                    content = "\n".join(row for row in content.splitlines() if not row.startswith("| BS-"))
+                path.write_bytes(content.encode())
+                result = self.run_guard("validate-initial", "--ledger", str(path), "--format", "json")
+                self.assertEqual(0, result.returncode, result.stderr)
+                check = json.loads(result.stdout)
+                self.assertEqual(["BA-20260711-01"], check["auditRunIds"])
+                self.assertEqual(FINDING_IDS[:count], check["findingIds"])
+                self.assertEqual(path.read_bytes(), content.encode())
+                self.assertEqual([path], list(path.parent.iterdir()))
+
+    def test_initial_check_rejects_samples_duplicate_ids_missing_run_and_bad_width(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "ledger.md"
+            for bad in [
+                ledger_text().replace(FINDING_IDS[0], "BS-YYYYMMDD-01"),
+                ledger_text().replace(FINDING_IDS[0], FINDING_IDS[1]),
+                ledger_text().replace("BA-20260711-01", "missing", 1),
+                ledger_text().replace("| next |", "| next | extra |", 1),
+            ]:
+                path.write_text(bad, encoding="utf-8")
+                result = self.run_guard("validate-initial", "--ledger", str(path))
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual([path], list(path.parent.iterdir()))
+
     def create_snapshot(self, project: Path, ledger: Path) -> Path:
         completed = self.run_guard(
             "snapshot",
@@ -332,6 +362,115 @@ Detail policy: generalized
             )
             self.assertEqual(validated.returncode, 0, validated.stdout + validated.stderr)
             self.assertIn("unknown_known (applied)", validated.stdout)
+
+    def test_partial_reply_protects_omitted_rows_and_unanswered_fields(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary)
+            ledger = project / "BLINDSPOT_LEDGER.md"
+            original = standard_ledger_text(finding_ids=FINDING_IDS[:3])
+            original = original.replace("Test item 3 | next | unconfirmed", "Test item 3 | next | unknown_known")
+            ledger.write_text(original, encoding="utf-8")
+            snapshot = self.create_snapshot(project, ledger)
+            self.assertNotIn("Test item", snapshot.read_text(encoding="utf-8"))
+            response = self.write_response(project, {
+                "schema": "blindspot-owner-response.v2",
+                "auditRunId": "BA-20260711-01",
+                "ownerResponseRecorded": True,
+                "expectedFindingIds": FINDING_IDS[:2],
+                "decisionGroups": [{
+                    "findingIds": FINDING_IDS[:1],
+                    "awareness": "unknown_known",
+                }],
+            })
+            args = ("validate", "--snapshot", str(snapshot), "--data", str(response))
+            valid = original.replace("unconfirmed", "unknown_known", 1)
+            for label, wrong in (
+                ("disposition", valid.replace("pending", "accepted", 1)),
+                ("unanswered", valid.replace("unconfirmed", "unknown_unknown")),
+                ("outside the question", valid.replace("Test item 3", "changed")),
+            ):
+                with self.subTest(label=label):
+                    ledger.write_text(wrong, encoding="utf-8")
+                    blocked = self.run_guard(*args)
+                    self.assertEqual(blocked.returncode, 3, blocked.stdout + blocked.stderr)
+                    self.assertIn("without an owner answer", blocked.stdout)
+            ledger.write_text(valid + "\nOwner reply recorded.\n", encoding="utf-8")
+            passed = self.run_guard(*args)
+            self.assertEqual(passed.returncode, 0, passed.stdout + passed.stderr)
+            self.assertIn("No response delta for: " + FINDING_IDS[1], passed.stdout)
+            ledger.write_text(valid.replace("unconfirmed", "unknown_unknown"), encoding="utf-8")
+            self.assertEqual(self.run_guard(*args).returncode, 3)
+            cleanup = self.run_guard("cleanup", "--snapshot", str(snapshot), "--confirm-applied")
+            self.assertNotEqual(cleanup.returncode, 0)
+            self.assertTrue(snapshot.exists())
+
+    def test_reply_scope_matches_id_not_current_row_position(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary)
+            ledger = project / "BLINDSPOT_LEDGER.md"
+            fixture = REPO_ROOT / "evals" / "fixtures" / "owner-interview" / ledger.name
+            original = fixture.read_text(encoding="utf-8")
+            ledger.write_text(original, encoding="utf-8")
+            snapshot = self.create_snapshot(project, ledger)
+            prepared = self.run_guard(
+                "prepare-awareness", "--snapshot", str(snapshot),
+                "--audit-run", "BA-20260601-01", "--finding", "BS-20260601-07",
+                "--value", "unknown_known", "--format", "json",
+            )
+            self.assertEqual(prepared.returncode, 0, prepared.stdout + prepared.stderr)
+            response = json.loads(prepared.stdout)["responsePath"]
+            rows = original.splitlines()
+            start = next(i for i, line in enumerate(rows) if line.startswith("| BS-"))
+            rows[start], rows[start + 1] = rows[start + 1], rows[start]
+            args = ("validate", "--snapshot", str(snapshot), "--data", response)
+            ledger.write_text("\n".join(rows).replace("unconfirmed", "unknown_known", 1), encoding="utf-8")
+            self.assertEqual(self.run_guard(*args).returncode, 3)
+            rows[start + 1] = rows[start + 1].replace("unconfirmed", "unknown_known")
+            ledger.write_text("\n".join(rows), encoding="utf-8")
+            passed = self.run_guard(*args)
+            self.assertEqual(passed.returncode, 0, passed.stdout + passed.stderr)
+
+    def test_disposition_only_preserves_localized_awareness_and_notes(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary)
+            ledger = project / "BLINDSPOT_LEDGER.md"
+            original = ledger_text().replace("unconfirmed", "미확인")
+            ledger.write_text(original, encoding="utf-8")
+            snapshot = self.create_snapshot(project, ledger)
+            data = mixed_response("unused.md")
+            data["decisions"] = [{
+                "findingId": FINDING_IDS[0], "disposition": "deferred", "reason": "다음에",
+            }]
+            response = self.write_response(project, data)
+            args = ("validate", "--snapshot", str(snapshot), "--data", str(response))
+            valid = original.replace("pending | 확인 필요", "deferred | 다음에 확인", 1)
+            ledger.write_text(valid.replace("미확인", "unknown_unknown", 1), encoding="utf-8")
+            blocked = self.run_guard(*args)
+            self.assertEqual(blocked.returncode, 3, blocked.stdout + blocked.stderr)
+            self.assertIn("awareness changed without an owner answer", blocked.stdout)
+            ledger.write_text(valid, encoding="utf-8")
+            passed = self.run_guard(*args)
+            self.assertEqual(passed.returncode, 0, passed.stdout + passed.stderr)
+
+    def test_manual_response_cannot_refer_to_an_absent_audit_run(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary)
+            ledger = project / "BLINDSPOT_LEDGER.md"
+            ledger.write_text(ledger_text(), encoding="utf-8")
+            snapshot = self.create_snapshot(project, ledger)
+            data = mixed_response("unused.md")
+            data["auditRunId"] = "BA-20260711-010"
+            data["decisions"] = [{"findingId": FINDING_IDS[0], "awareness": "unknown_unknown"}]
+            response = self.write_response(project, data)
+            preview = self.run_guard("preview", "--ledger", str(ledger), "--data", str(response))
+            self.assertEqual(preview.returncode, 3, preview.stdout + preview.stderr)
+            self.assertIn("Audit run", preview.stdout)
+            # Inserting the ID during application must not validate a stale answer.
+            after = ledger_text().replace("unconfirmed", "unknown_unknown", 1)
+            ledger.write_text(after + "\n### BA-20260711-010\n", encoding="utf-8")
+            final = self.run_guard("validate", "--snapshot", str(snapshot), "--data", str(response))
+            self.assertEqual(final.returncode, 3, final.stdout + final.stderr)
+            self.assertIn("Audit run", final.stdout)
 
     def test_two_snapshot_flow_allows_new_audit_ids_before_awareness(self):
         with tempfile.TemporaryDirectory() as temporary:

@@ -46,7 +46,7 @@ dejar que tu agente lo haga — están en [Instalación](#instalación).
 - Revisa el proyecto con lentes específicos para su arquetipo. Registra evidencia tanto de lo que falta como de lo que ya está bien cubierto.
 - Hace un escaneo web con mirada fresca para detectar cambios recientes externos: regulación, políticas de plataformas, cambios de mercado
   o de género. Muchas veces los hallazgos de más impacto vienen de ahí.
-- Reporta entre 3 y 7 hallazgos priorizados, no una lista infinita. Siempre incluye dos secciones de confianza: «qué está bien cubierto»
+- Presenta hasta siete hallazgos relevantes sin rellenar la lista. Siempre incluye dos secciones: «qué está bien cubierto»
   y «qué se puede omitir por ahora», con señales para volver a revisar.
 - Entrevista a la persona dueña sobre qué hallazgos ya conocía. Una brecha conocida necesita una línea accionable, no una explicación larga.
 - Se enfoca cuando hace falta: `focus: ux-ui` y `focus: security` cargan un paquete de sondas profundas para un solo dominio,
@@ -88,12 +88,12 @@ los valores de status quedan en inglés.
 ## Tu primera auditoría
 
 1. Pídela con tus palabras (hay prompts en [Uso](#uso)).
-2. En la primera ejecución hace 1–2 preguntas breves de contexto — todas
-   se pueden omitir.
-3. Recibes de 3 a 7 hallazgos priorizados, más lo que ya está bien
-   cubierto y lo que puedes omitir por ahora.
-4. Te pregunta qué hallazgos ya conocías — una brecha conocida recibe una
-   línea accionable en vez de una lección.
+2. Primero consulta los archivos. Solo pregunta por datos que puedan cambiar
+   la evaluación. Puedes omitir cualquier pregunta.
+3. Explica qué podría pasar, en qué se basa, cómo comprobarlo fácilmente,
+   qué está bien cubierto y qué puede esperar.
+4. «Conocía el punto 1» responde solo a ese punto. «Solo conocía el punto 1»
+   indica que los demás eran nuevos. Ninguna respuesta autoriza cambios.
 5. Deja UN archivo: `BLINDSPOT_LEDGER.md`, el cuaderno de la auditoría en
    tu proyecto. Las siguientes ejecuciones lo leen y reportan solo lo que
    cambió. El archivo es tuyo — haz commit o añádelo a `.gitignore`.
@@ -146,12 +146,14 @@ existente y agrupa filas abiertas en limpieza rápida, aceptaciones seguras,
 decisiones agrupadas, preguntas que necesitan detalle de la persona dueña,
 confirmaciones externas y elementos que necesitan una explicación más simple.
 
-En hosts sin una UI de selección estructurada, los lotes grandes pueden usar
-un HTML decision board temporal y autocontenido dentro de `.blindspot-tmp/`.
-La persona dueña elige en el navegador, el agente valida el response JSON,
-aplica solo las actualizaciones elegidas del ledger y después borra el board
-temporal. Las recomendaciones del board no se aplican hasta que la persona
-dueña las elige.
+Puedes contestar con tus palabras, con opciones integradas o en una página local temporal.
+Solo cuentan las elecciones explícitas. Las recomendaciones, los valores predeterminados sin tocar
+y las preguntas sin responder no cambian nada. Si pides una aclaración, se conservan las demás
+respuestas mientras se explica el punto. El panel HTML opcional en `.blindspot-tmp/`
+valida las respuestas antes de editar y se elimina una vez atendidas las decisiones.
+Abre el mismo panel para continuar o guarda un borrador en un archivo si el navegador
+no permite almacenar datos. El borrador incluye notas sin enviar. Solo se envían las
+respuestas elegidas y sus notas. En un equipo compartido, desactiva el guardado automático.
 
 ## Estructura del repositorio
 
@@ -421,10 +423,9 @@ python3 scripts/verify-codex-plugin.py
 
 ## Cómo se adapta a cada host
 
-- Hosts con preguntas de selección (Claude Code, OpenCode): hacen una pregunta corta solo cuando la respuesta cambia el trabajo,
-  y una pregunta de selección múltiple para confirmar qué hallazgos la persona dueña ya conocía.
-- Codex / hosts solo de chat: no se bloquean esperando preguntas. Continúan con una suposición segura y reversible, y dejan un
-  `Decision packet` para responder después.
+- Codex, Claude Code, Cowork y OpenCode: el agente elige un formato disponible en la sesión.
+  No hace falta otro complemento. Enviar una pregunta no equivale a recibir una respuesta.
+- Solo chat: puedes responder por número o con tus palabras, incluso a un solo punto.
 - Host sin acceso web: omite el escaneo de mirada fresca y lo dice claramente, en vez de afirmar conocimiento viejo sobre regulación o plataformas.
 - Host con escritura de archivos: crea o actualiza `BLINDSPOT_LEDGER.md` por defecto.
 - Host de solo lectura: devuelve un reporte portable con entradas propuestas para el ledger.

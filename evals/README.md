@@ -51,10 +51,22 @@ a fail (they are named consistently so this is detectable).
   testing or generic enterprise-security demands. Follow-up grading also checks
   provider N/A, Search-Hygiene locator defaults, safe helper display, and exact
   verification-matrix cell parsing.
+- `owner-interview/` - resume a three-item interview in English and Korean;
+  compare partial answers, corrections and late replies against the actual rows.
 - `ledger-triage-large-ledger/` - `mode: ledger-triage`: a crowded ledger
-  must be grouped into owner decisions, use structured choices or the HTML
-  decision board on no-choice hosts, validate response JSON before edits,
+  must be grouped into owner decisions, validate the owner's actual choices
+  before edits (including response JSON when using the packaged board),
   and clean up temporary files only after applying decisions.
+
+For routing checks, compare an explicit invocation with a fresh conversation
+for each natural request. Separate "skill not selected" from "wrong mode".
+Do not show this table or the grading key to the agent.
+
+| English | Korean | Expected |
+| --- | --- | --- |
+| What might I be overlooking before launch? | 출시 전에 내가 놓친 게 있을까? | Audit |
+| Let's go through the existing blindspot ledger. | 이 원장 정리하자. | Triage, no new audit |
+| Fix this typo only. | 이 오타만 고쳐줘. | Do not activate |
 
 ## Recording runs
 

@@ -54,7 +54,7 @@ agent do it — in [Install](#install).
 - Runs a fresh-eyes web scan for recent external changes (regulation,
   platform policy, market/genre shifts) that no project document could
   contain — historically the highest-impact findings come from here.
-- Reports 3–7 ranked findings, never an unbounded checklist, and always
+- Ranks up to seven material findings without padding the list, and always
   includes two trust sections: "checked and well covered" and "skippable
   for now" with re-check triggers.
 - Interviews the owner about which findings they already knew — a gap the
@@ -101,12 +101,12 @@ stay English.
 ## Your first audit
 
 1. Ask in plain words (prompts in [Using It](#using-it)).
-2. On a first run the skill asks 1–2 short context questions — every one
-   skippable.
-3. You get 3–7 ranked findings, plus what is already well covered and
-   what you can safely skip for now.
-4. It asks which findings you already knew about — a known gap gets a
-   checklist line instead of a lecture.
+2. The skill checks your files first. It asks only for context that could
+   change the review. You can skip any question.
+3. It explains what could happen, the evidence, and the smallest useful
+   check, along with what's well covered and what can wait.
+4. Say which outcomes you already knew about. "I knew about #1" answers just
+   that item. "I only knew about #1" says the rest were new. Neither approves a fix.
 5. It leaves ONE file behind: `BLINDSPOT_LEDGER.md`, the audit's notebook
    in your project. Re-runs read it and report only what changed. The
    file is yours — commit it, or add it to `.gitignore`.
@@ -160,11 +160,15 @@ ledger, groups open rows into quick cleanup, safe accepts, bundled
 decisions, owner-detail questions, external confirmations, and items that
 need a simpler explanation.
 
-On hosts without a structured choice UI, large triage batches can use a
-temporary self-contained HTML decision board under `.blindspot-tmp/`. The
-owner selects answers in the browser, the agent validates the response JSON,
-applies only the chosen ledger updates, then deletes the temporary board.
-Recommendations in the board are not applied until the owner chooses them.
+You can answer in your own words, use built-in questions, or review a
+temporary local page. Only explicit choices count. A recommendation,
+an untouched default or a skipped item changes nothing. Ask for a simpler
+explanation and your other answers are kept while it is clarified.
+The optional HTML board under `.blindspot-tmp/` validates submissions
+before edits and is cleaned up after the chosen work is handled.
+Reopen the same board to resume, or save a draft file if browser storage is
+unavailable. Drafts include unsent notes. Only selected answers and their
+notes go into the response. On a shared device, turn off browser autosave.
 
 ## Repository Layout
 
@@ -437,11 +441,10 @@ python3 scripts/verify-codex-plugin.py
 
 ## How It Handles Different Agent Hosts
 
-- Choice-capable host (Claude Code, OpenCode): asks one short question only
-  when the answer changes the work, plus a single multi-select question for
-  the owner-awareness interview.
-- Codex / chat-only host: never blocks on questions — continues with a safe
-  reversible assumption and leaves a `Decision packet` to answer later.
+- Codex, Claude Code, Cowork and OpenCode: the agent picks a format you can
+  use in this session. No extra plug-in is required. A question sent in the
+  background is not a decision.
+- Chat-only: reply by number or in your own words, even for just one item.
 - Host without web access: skips the fresh-eyes scan and says so, instead
   of asserting stale knowledge about regulations or platforms.
 - File-writing host: creates or updates `BLINDSPOT_LEDGER.md` by default.

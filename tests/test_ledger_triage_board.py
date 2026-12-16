@@ -163,7 +163,7 @@ class LedgerTriageBoardTests(unittest.TestCase):
         board_dir = self.create_board()
         board_data = json.loads((board_dir / "board-data.json").read_text(encoding="utf-8"))
         labels = [option["label"] for option in board_data["groups"][0]["items"][0]["options"]]
-        self.assertIn("Record the recommendation", labels)
+        self.assertIn("Agree to the proposed next step", labels)
         self.assertIn("Ask for a clearer explanation", labels)
 
     def test_korean_custom_options_are_owner_facing(self):
@@ -231,6 +231,8 @@ class LedgerTriageBoardTests(unittest.TestCase):
         )
         _marker, response = ledger_triage_board.validate_response(board_dir)
         self.assertEqual("accept-full", response["decisions"][0]["optionId"])
+        board_options = ledger_triage_board.load_board_data(board_dir)["groups"][0]["items"][0]["options"]
+        self.assertEqual(["accept-full"], [o["optionId"] for o in board_options if o.get("recommended")])
 
         self.write_response(
             board_dir,
@@ -247,6 +249,31 @@ class LedgerTriageBoardTests(unittest.TestCase):
         )
         with self.assertRaises(SystemExit):
             ledger_triage_board.validate_response(board_dir)
+
+    def test_accepted_option_limits_execution_and_retains_the_full_constraint(self):
+        data = self.board_data()
+        item = data["groups"][0]["items"][0]
+        item.update(recommendedAction="accept", executionKind="implementation_plan", options=[
+            {"optionId": "record", "action": "accept", "label": "기록만", "executionKind": "ledger_only"},
+            {"optionId": "edit", "action": "accept", "label": "파일도 수정", "recommended": True},
+        ])
+        self.data.write_text(json.dumps(data), encoding="utf-8")
+        board_dir = self.create_board()
+        note = "A long owner note. " * 12 + "마지막 조건: 공개 금지."
+        for option_id, expected in (("record", "apply_directly"), ("edit", "temporary_plan_required")):
+            with self.subTest(option=option_id):
+                self.write_response(board_dir, decisions=[{
+                    "ledgerId": "BS-1", "optionId": option_id, "action": "accept",
+                    "status": "accepted", "awareness": "unconfirmed", "note": note,
+                }])
+                marker, response = ledger_triage_board.validate_response(board_dir)
+                review = ledger_triage_board.response_application_review(board_dir, response)
+                self.assertEqual(expected, review["workflow"])
+                self.assertEqual(option_id, review["decisions"][0]["optionId"])
+                self.assertEqual(note, review["decisions"][0]["note"])
+                if option_id == "edit":
+                    plan = ledger_triage_board.write_application_plan(board_dir, marker, review)
+                    self.assertIn("마지막 조건: 공개 금지.", plan.read_text(encoding="utf-8"))
 
     def test_create_requires_ledger_summary(self):
         missing = self.board_data()
@@ -284,6 +311,43 @@ class LedgerTriageBoardTests(unittest.TestCase):
         output = stream.getvalue()
         self.assertIn("Copied response JSON into board directory", output)
         self.assertTrue((board_dir / ledger_triage_board.RESPONSE_NAME).exists())
+
+    def test_drafts_are_private_and_never_collected_as_responses(self):
+        board = self.create_board()
+        downloads = self.project / "Downloads"
+        downloads.mkdir()
+        draft = downloads / "blindspot-triage-draft-test.json"
+        draft.write_text(json.dumps(self.response_payload(
+            board, schema="blindspot-triage-draft.v1", rows=[{"ledgerId": "BS-1", "note": "private"}]
+        )), encoding="utf-8")
+        with self.assertRaisesRegex(SystemExit, "No matching response"):
+            ledger_triage_board.collect_response_to_board(board, downloads)
+        with self.assertRaises(SystemExit):
+            ledger_triage_board.copy_response_to_board(board, draft)
+        self.assertFalse((board / ledger_triage_board.RESPONSE_NAME).exists())
+        self.assertTrue(draft.exists())
+
+    def test_draft_revision_binds_the_reviewed_question_set_and_ledger(self):
+        template = Path(ledger_triage_board.__file__).resolve().parents[1] / "templates" / ledger_triage_board.HTML_NAME
+        raw = self.board_data()
+        raw["createdAt"] = "2026-01-01T00:00:00Z"
+        item = raw["groups"][0]["items"][0]
+        item["_source"] = {"evidence": "private-only-source"}
+
+        def revision():
+            data = ledger_triage_board.normalize_board_data(raw, self.project, self.ledger)
+            html = ledger_triage_board.render_html(template, data)
+            self.assertNotIn("private-only-source", html)
+            payload = html.split('id="triage-data" type="application/json">')[1].split("</script>")[0]
+            return json.loads(payload)["draftRevision"]
+
+        first = revision()
+        self.assertEqual(first, revision())
+        item["decisionQuestion"] = "Review now or later?"
+        second = revision()
+        self.assertNotEqual(first, second)
+        self.ledger.write_text("# Changed", encoding="utf-8")
+        self.assertNotEqual(second, revision())
 
     def test_collect_response_chooses_latest_matching_download(self):
         board_dir = self.create_board()
@@ -512,6 +576,24 @@ class LedgerTriageBoardTests(unittest.TestCase):
                 SimpleNamespace(project_root=self.project, ledger=self.ledger, data=self.data)
             )
 
+    def test_triage_submission_cannot_reclassify_awareness(self):
+        data = self.board_data()
+        item = data["groups"][0]["items"][0]
+        item["currentAwareness"] = "unknown_known"
+        item["responseAwareness"] = "unknown_unknown"
+        self.data.write_text(json.dumps(data), encoding="utf-8")
+        board_dir = self.create_board()
+        board = ledger_triage_board.load_board_data(board_dir)
+        self.assertEqual(board["groups"][0]["items"][0]["responseAwareness"], "unknown_known")
+        decisions = self.response_payload(board_dir)["decisions"]
+        decisions[0]["awareness"] = "unknown_unknown"
+        self.write_response(board_dir, decisions=decisions)
+        with self.assertRaisesRegex(SystemExit, "awareness"):
+            ledger_triage_board.validate_response(board_dir)
+        decisions[0]["awareness"] = "unknown_known"
+        self.write_response(board_dir, decisions=decisions)
+        ledger_triage_board.validate_response(board_dir)
+
     def test_validate_allows_partial_but_rejects_duplicate_decisions(self):
         two_items = self.board_data()
         second = dict(two_items["groups"][0]["items"][0])
@@ -664,6 +746,55 @@ class LedgerTriageBoardTests(unittest.TestCase):
         board_dir = self.create_board()
         self.assertIn("sample-project-ledger-triage-01", board_dir.name)
 
+    def test_large_ledger_partial_reply_waits_for_clarification_then_resumes(self):
+        source = REPO_ROOT / "evals" / "fixtures" / "ledger-triage-large-ledger" / self.ledger.name
+        original = source.read_text(encoding="utf-8")
+        self.ledger.write_text(original, encoding="utf-8")
+        before = self.ledger.read_bytes()
+        ledger_triage_board.command_draft(SimpleNamespace(
+            project_root=self.project, ledger=self.ledger, out=self.data,
+            language="en", board_id="", project_name="", title="",
+        ))
+        draft = json.loads(self.data.read_text(encoding="utf-8"))
+        items = {i["ledgerId"]: i for g in draft["groups"] for i in g["items"]}
+        self.assertEqual(25, len(items))
+        date, billing = "BS-20260701-01", "BS-20260701-02"
+        # Exercise the draft transport, not the human grading key or copy quality.
+        output = self.project / "board-path.txt"
+        ledger_triage_board.command_create(SimpleNamespace(
+            project_root=self.project, ledger=self.ledger, data=self.data,
+            allow_unreviewed_draft=True, write_board_dir=output,
+        ))
+        board = Path(output.read_text(encoding="utf-8").strip())
+        self.write_response(board, decisions=[
+            {"ledgerId": date, "action": "defer", "status": "deferred",
+             "awareness": "unknown_known", "note": "Until planning. Do not edit the site."},
+            {"ledgerId": billing, "action": "needs_reexplain", "awareness": "unknown_unknown"},
+        ])
+        saved = (board / ledger_triage_board.RESPONSE_NAME).read_bytes()
+        ledger_triage_board.command_validate(SimpleNamespace(
+            board_dir=board, write_plan=True, write_ledger_suggestions=True,
+        ))
+        self.assertEqual(before, self.ledger.read_bytes())
+        self.assertFalse((board / ledger_triage_board.PLAN_NAME).exists())
+        self.assertFalse((board / ledger_triage_board.LEDGER_SUGGESTIONS_NAME).exists())
+        self.assertEqual(saved, (board / ledger_triage_board.RESPONSE_NAME).read_bytes())
+        # Simulate an explicit follow-up to apply the date decision only.
+        _, reply = ledger_triage_board.validate_response(board)
+        self.assertIn("Do not edit the site", reply["decisions"][0]["note"])
+        applied = original.replace("pending | Bundle with launch wording decision.",
+                                   "deferred | Revisit at planning.", 1)
+        self.assertNotEqual(original, applied)
+        self.ledger.write_text(applied, encoding="utf-8")
+        stream = io.StringIO()
+        with redirect_stdout(stream):
+            ledger_triage_board.command_cleanup(SimpleNamespace(board_dir=board, confirm_applied=True))
+        self.assertIn("2 selections; 1 clarification requests; 23 omitted", stream.getvalue())
+        self.assertIn("<count> rows changed including follow-up; <count> status changes", stream.getvalue())
+        self.assertFalse(board.exists())
+        self.assertEqual(applied, self.ledger.read_text(encoding="utf-8"))
+        self.assertEqual(original, source.read_text(encoding="utf-8"))
+
     def test_draft_from_ledger_creates_scaffold_json(self):
         self.ledger.write_text(
             "\n".join(
@@ -719,7 +850,7 @@ class LedgerTriageBoardTests(unittest.TestCase):
         self.assertEqual("cheap_verification", secret_item["executionKind"])
         self.assertIn("Git history", secret_item["implementationHint"])
         self.assertEqual(
-            {"plainExplanation", "whyItMatters"},
+            {"plainExplanation", "whyItMatters", "decisionQuestion"},
             set(secret_item["_draftReview"]),
         )
 
@@ -789,10 +920,54 @@ class LedgerTriageBoardTests(unittest.TestCase):
         self.assertEqual("Findings", item["ledgerSection"])
         self.assertEqual("대기", item["currentStatus"])
         self.assertEqual("unknown_known", item["currentAwareness"])
-        self.assertEqual("resolved_candidate", item["recommendedAction"])
+        self.assertEqual("keep_pending", item["recommendedAction"])
         self.assertIn("문의폼 성공 화면", item["ledgerSummary"])
-        self.assertIn("문의폼 성공 화면", item["plainExplanation"])
-        self.assertIn("닫아도 됨", item["whyItMatters"])
+        self.assertNotIn("닫아도 됨", item["ledgerSummary"])
+        self.assertIn("닫아도 됨", item["_source"]["nextCheck"])
+        self.assertTrue(item["_source"]["line"].isdigit())
+
+    def test_draft_decisions_only_come_from_explicit_status_cells(self):
+        for language, column, finding, story, status, expected in [
+            ("ko", "결정", "내용", "고객이 배송을 거절한 사례", "대기", "keep_pending"),
+            ("ko", "상태", "발견", "등록 완료를 가정하면", "대기", "keep_pending"),
+            ("ko", "상태", "항목", "다음에 도착하는 알림", "미확인", "keep_pending"),
+            ("en", "Status", "Finding", "Reject later if done", "not resolved", "keep_pending"),
+            ("es", "Estado", "Hallazgo", "Solicitud rechazada", "aplazada", "defer"),
+            ("ja", "状態", "項目", "注文の拒否", "承認済み", "accept"),
+            ("zh", "状态", "发现", "付款已完成", "待定", "keep_pending"),
+            ("en", "Status", "Item", "Not applicable", "deliberate_skip", "reject"),
+        ]:
+            with self.subTest(language=language, story=story):
+                row = {"ID": "BS-20260101-01", column: status, finding: story, "Awareness": "rejected",
+                       "Next check": "Already resolved? Check later.", "Evidence": "manual:42"}
+                item = ledger_triage_board.draft_item_from_row(row, language)["item"]
+                self.assertEqual(expected, item["recommendedAction"])
+                self.assertEqual(status, item["currentStatus"])
+                self.assertEqual("manual:42", item["_source"]["evidence"])
+        packet = {"ID": "DP-20260101-01", "결정": "거절", "추천": "defer"}
+        self.assertEqual("keep_pending", ledger_triage_board.draft_item_from_row(packet, "ko")["item"]["recommendedAction"])
+
+    def test_display_numbers_survive_grouping_and_partial_clarification(self):
+        raw = self.board_data()
+        first = raw["groups"][0]["items"][0]
+        rows = [dict(first, ledgerId=f"BS-{n}", displayNumber=n) for n in (1, 3, 2, 4, 5, 6)]
+        raw["groups"][0]["items"] = rows[:2]
+        raw["groups"].append(dict(raw["groups"][0], groupId="second", items=rows[2:]))
+        self.data.write_text(json.dumps(raw), encoding="utf-8")
+        board = self.create_board()
+        self.write_response(board, decisions=[
+            {"ledgerId": f"BS-{n}", "action": "needs_reexplain" if n < 5 else "keep_pending",
+             "awareness": "unconfirmed"} for n in (1, 2, 4, 5, 6)
+        ])
+        _, reply = ledger_triage_board.validate_response(board)
+        review = ledger_triage_board.response_application_review(board, reply)
+        self.assertEqual([1, 2, 4, 5, 6], [r["displayNumber"] for r in review["decisions"]])
+        self.assertEqual((5, 3, 1), (review["selectedCount"], review["clarificationCount"], review["omittedCount"]))
+        self.assertEqual("reexplain_first", review["workflow"])
+        for invalid in (3, True, "1", 0, -1):
+            rows[0]["displayNumber"] = invalid
+            with self.assertRaisesRegex(SystemExit, "displayNumber"):
+                ledger_triage_board.normalize_board_data(raw, self.project, self.ledger)
 
     def test_create_refuses_draft_only_scaffold_without_override(self):
         self.ledger.write_text(
@@ -1001,9 +1176,9 @@ class LedgerTriageBoardTests(unittest.TestCase):
             stderr=subprocess.DEVNULL,
         )
         try:
-            url = self.wait_for_file(url_file)
             board_dir = Path(self.wait_for_file(board_file))
-            pid = self.wait_for_file(pid_file)
+            url = url_file.read_text(encoding="utf-8").strip()
+            pid = pid_file.read_text(encoding="utf-8").strip()
             self.assertEqual(str(proc.pid), pid)
             with urllib.request.urlopen(url, timeout=5) as response:
                 self.assertEqual(200, response.status)
@@ -1102,6 +1277,7 @@ class LedgerTriageBoardTests(unittest.TestCase):
 
         data.pop("draftOnly")
         data["groups"][0]["plainSummary"] = "현재 검증 결과와 원장 요약이 맞는지 확인하는 묶음입니다."
+        data["groups"][0]["items"][0]["decisionQuestion"] = "확인한 숫자로 원장 요약을 바꿀까요?"
         data["groups"][0]["items"][0]["plainExplanation"] = (
             "원장에 적힌 버전과 테스트 숫자가 지금 저장소의 실제 값과 같은지 확인합니다."
         )
@@ -1139,6 +1315,8 @@ class LedgerTriageBoardTests(unittest.TestCase):
         self.assertIn("Ledger Triage Ledger Suggestions", text)
         self.assertIn("BS-1", text)
         self.assertIn("Audit Log Draft", text)
+        self.assertIn("임시 선택판 정리 전", text)
+        self.assertNotIn("임시 선택판 정리 완료", text)
         self.assertIn("Wrote temporary ledger suggestions", output)
         self.assertEqual(before, self.ledger.read_text(encoding="utf-8"))
 

@@ -219,7 +219,7 @@ def is_separator_row(cells: list[str]) -> bool:
     return bool(cells) and all(TABLE_SEPARATOR_PATTERN.fullmatch(cell) for cell in cells)
 
 
-def extract_markdown_tables(text: str) -> list[dict[str, Any]]:
+def extract_markdown_tables(text: str, *, strict_width: bool = False) -> list[dict[str, Any]]:
     lines = text.splitlines()
     tables: list[dict[str, Any]] = []
     heading = ""
@@ -244,6 +244,8 @@ def extract_markdown_tables(text: str) -> list[dict[str, Any]]:
             row = split_markdown_row(lines[cursor])
             if not row:
                 break
+            if strict_width and len(row) != len(headers):
+                raise GuardError(f"Line {cursor + 1}: expected {len(headers)} table cells, found {len(row)}.")
             if len(row) < len(headers):
                 row += [""] * (len(headers) - len(row))
             rows.append(row[: len(headers)])
@@ -262,12 +264,28 @@ def extract_markdown_tables(text: str) -> list[dict[str, Any]]:
     return tables
 
 
+def finding_cells(table: dict[str, Any]) -> list[dict[str, Any]]:
+    # The ID column of a localized table is not known until the reply arrives.
+    # Keep fingerprints, not a second copy of notes or other private content.
+    fingerprints = []
+    for row in table["rows"]:
+        ids = {
+            str(index): normalized_cell(cell)
+            for index, cell in enumerate(row)
+            if re.fullmatch(r"BS-\d{8}-\d+", normalized_cell(cell))
+        }
+        if ids:
+            fingerprints.append({"ids": ids, "hashes": [sha256_text(cell) for cell in row]})
+    return fingerprints
+
+
 def table_schemas(text: str) -> list[dict[str, Any]]:
     return [
         {
             "index": table["index"],
             "heading": table["heading"],
             "headers": table["headers"],
+            "findingCells": finding_cells(table),
         }
         for table in extract_markdown_tables(text)
     ]
@@ -313,6 +331,29 @@ def defined_stable_ids(text: str) -> list[str]:
         if match:
             definitions.append(match.group(1))
     return definitions
+
+
+def validate_initial_ledger(ledger: Path) -> dict[str, Any]:
+    """Check a newly populated template, without inventing a before-image."""
+    text = ledger.read_text(encoding="utf-8-sig")
+    if re.search(r"\b(?:BA|BS|DP)-YYYYMMDD-", text):
+        raise GuardError("Replace or remove template ID placeholders, including unused sample rows.")
+    rows = [row for table in extract_markdown_tables(text, strict_width=True) for row in table["rows"]]
+    # In the template BA is in Notes and repeated in the evidence heading.
+    runs = {key for row in rows for key in STABLE_ID_PATTERN.findall(" ".join(row)) if key.startswith("BA-")}
+    if not runs:
+        raise GuardError("Add an Audit Log row with a real BA-YYYYMMDD-NN run ID.")
+    ids = []
+    for row in rows:
+        key = row[0]
+        if key.startswith(("BS-", "DP-")):
+            if not STABLE_ID_PATTERN.fullmatch(key):
+                raise GuardError("Invalid finding or decision ID in the first column.")
+            ids.append(key)
+    if len(ids) != len(set(ids)):
+        raise GuardError("Duplicate finding or decision ID in the initial ledger.")
+    return {"auditRunIds": sorted(runs), "findingIds": [i for i in ids if i.startswith("BS-")],
+            "decisionIds": [i for i in ids if i.startswith("DP-")]}
 
 
 def run_git(root: Path, arguments: list[str]) -> subprocess.CompletedProcess[bytes] | None:
@@ -401,6 +442,9 @@ def create_snapshot(project_root: Path, ledger: Path, destination: Path) -> dict
         "ledgerPath": str(ledger_path),
         "ledgerRelativePath": ledger_path.relative_to(root).as_posix(),
         "ledgerHash": sha256_text(ledger_text),
+        "auditRunIds": sorted({
+            value for value in STABLE_ID_PATTERN.findall(ledger_text) if value.startswith("BA-")
+        }),
         "tableSchemas": table_schemas(ledger_text),
         "protectedFindingTableSchemas": protected_finding_table_schemas(ledger_text),
         "definedStableIds": sorted(set(ids)),
@@ -947,12 +991,60 @@ def standard_application_adapter(ledger_text: str) -> dict[str, Any] | None:
     return None
 
 
+def validate_reply_scope(
+    before: list[dict[str, Any]], ledger_text: str, preview: dict[str, Any]
+) -> list[str]:
+    """Only owner-response writes are limited to the answered rows and axes."""
+    adapter = preview.get("applicationMap") or standard_application_adapter(ledger_text)
+    if not adapter:
+        return []  # The application check reports missing adapters.
+
+    def indexed_rows(tables):
+        for table in tables:
+            columns = application_column_indexes(table, adapter)
+            if not columns:
+                continue
+            for row in table["findingCells"]:
+                finding_id = row["ids"].get(str(columns["id"]))
+                if finding_id:
+                    yield finding_id, (table["heading"], columns, row["hashes"])
+
+    decisions = {d["findingId"]: d for d in preview["decisions"]}
+    current = {}
+    errors = []
+    for finding_id, row in indexed_rows(table_schemas(ledger_text)):
+        if finding_id in current:
+            errors.append(f"{finding_id}: ambiguous row in the current ledger")
+        current[finding_id] = row
+    for finding_id, (heading, columns, hashes) in indexed_rows(before):
+        decision = decisions.get(finding_id)
+        after = current.pop(finding_id, None)
+        if decision and adapter["destinations"].get(finding_id) == "archive":
+            continue  # validate_applied_decisions checks the explicit move.
+        if not after:
+            errors.append(f"{finding_id}: row changed without an owner answer")
+            continue
+        new_heading, new_columns, new_hashes = after
+        if not decision:
+            if heading != new_heading or hashes != new_hashes:
+                errors.append(f"{finding_id}: row changed without an owner answer")
+            continue
+        for axis in ("awareness", "disposition"):
+            if decision[axis] is None and hashes[columns[axis]] != new_hashes[new_columns[axis]]:
+                errors.append(f"{finding_id}: {axis} changed without an owner answer")
+    for finding_id in current:
+        errors.append(f"{finding_id}: new finding was not part of the owner-response snapshot")
+    return errors
+
+
 def validate_applied_decisions(
     ledger_text: str,
     preview: dict[str, Any],
     *,
     compare_values: bool,
 ) -> tuple[list[dict[str, Any]], list[str]]:
+    if preview.get("auditRunId") not in STABLE_ID_PATTERN.findall(ledger_text):
+        return [], ["Audit run not found in the current ledger; check the original question."]
     decisions = [
         decision
         for decision in preview.get("decisions", [])
@@ -1421,6 +1513,13 @@ def validate_application(
 
     applied_mappings: list[dict[str, Any]] = []
     if response_path is not None:
+        if "auditRunIds" in snapshot and preview["auditRunId"] not in snapshot["auditRunIds"]:
+            errors.append("Audit run was not present in the owner-response snapshot.")
+        baseline = snapshot.get("tableSchemas", [])
+        if baseline and all("findingCells" in table for table in baseline):
+            errors.extend(validate_reply_scope(baseline, ledger_text, preview))
+        else:
+            warnings.append("No finding fingerprints in snapshot; verify untouched rows manually.")
         applied_mappings, application_errors = validate_applied_decisions(
             ledger_text,
             preview,
@@ -1449,6 +1548,10 @@ def validate_application(
         snapshot["validatedResponseHash"] = (
             sha256_bytes(response_path.read_bytes()) if response_path is not None else None
         )
+        write_json(snapshot_path, snapshot)
+    elif snapshot.get("validatedAt"):
+        # A failed retry must not leave an earlier cleanup approval in force.
+        snapshot["validatedAt"] = None
         write_json(snapshot_path, snapshot)
     return result
 
@@ -1693,6 +1796,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
+    initial = subparsers.add_parser("validate-initial", help="Read-only first-ledger table and ID check.")
+    initial.add_argument("--ledger", required=True)
+    initial.add_argument("--format", choices=("text", "json"), default="text")
+
     snapshot = subparsers.add_parser("snapshot")
     snapshot.add_argument("--project-root", required=True)
     snapshot.add_argument("--ledger", required=True)
@@ -1770,6 +1877,12 @@ def main(argv: list[str] | None = None) -> int:
         sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     args = build_parser().parse_args(argv)
     try:
+        if args.command == "validate-initial":
+            result = validate_initial_ledger(Path(args.ledger).expanduser().resolve(strict=True))
+            output_result(result, f"VALID initial tables: {len(result['auditRunIds'])} runs; "
+                          f"{len(result['findingIds'])} findings; {len(result['decisionIds'])} decisions.", args.format)
+            return 0
+
         if args.command == "snapshot":
             root = Path(args.project_root).expanduser().resolve(strict=True)
             ledger = Path(args.ledger).expanduser()

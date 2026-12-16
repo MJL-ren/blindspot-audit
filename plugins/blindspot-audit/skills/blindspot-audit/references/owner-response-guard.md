@@ -2,9 +2,11 @@
 
 Load this reference only after an explicit owner reply to a normal, quick,
 deep, scoped, planning, post-implementation, or focus audit. `ledger-triage`
-uses its own response contract instead. Before this point, the audit delta must
-already have passed the pre-interview schema guard in `ledger-lifecycle.md`, and
-that pre-delta snapshot must have been deleted with `cleanup --discard`.
+uses its own response contract instead. For a newly created ledger, the
+pre-interview check is `validate-initial` with no prior snapshot. Only an
+audit delta to an existing ledger needs schema validation and pre-delta
+`cleanup --discard` as described in `ledger-lifecycle.md`. On a delayed reply,
+do not repeat the original audit or create a retroactive baseline.
 
 Use `scripts/audit_followup_guard.py`. It validates and previews; it never
 interprets owner language or edits the ledger.
@@ -23,6 +25,14 @@ printed `ledger-snapshot.json` path for `prepare-awareness`, final validation,
 and cleanup. Do not reuse the earlier pre-delta snapshot.
 
 ## 2. Map The Reply Without Keyword Parsing
+
+Apply Post-Interview Mapping in `report-template.md` against the **original**
+run and number-to-ID list. Recheck changed rows for conflicts before using
+a late reply. Keep the displayed set in `expectedFindingIds` and encode
+only explicit changes in decisions. Omit untouched axes. Do not submit an
+empty response. Preserve constraints and partial knowledge in an appropriate
+existing note; respect visibility. With no reliable mapping, ask only about
+the uncertain part before applying it.
 
 Semantically map the owner's reply into temporary JSON inside the new snapshot
 directory. Do NOT use keyword matching or language-specific parsing. Use
@@ -138,7 +148,12 @@ python "<skill>/scripts/audit_followup_guard.py" validate --snapshot "<owner-res
 python "<skill>/scripts/audit_followup_guard.py" cleanup --snapshot "<owner-response-snapshot-file>" --confirm-applied
 ```
 
-Final validation blocks unauthorized schema drift, removed or duplicate stable
+New snapshots store finding-cell hashes, not private cell contents. For
+mapped tables, final validation checks untouched rows and unanswered axes,
+including rows outside a `prepare-awareness` subset. Check these manually
+on older snapshots. The run must exist before application; the agent still
+checks which items were actually shown. Final validation also blocks
+unauthorized schema drift, removed or duplicate stable
 IDs, decisions not written to mapped cells or archive destinations, missing
 security batch files/backlinks, unsafe public paths, missing visibility policy,
 and verification rows that combine multiple tiers or evidence channels.

@@ -20,7 +20,7 @@ that had never run on this project before) + descent step taken, when a
 zero-delta run went deeper under ledger-lifecycle.md Diff Runs rules>
 Project shape: <archetype(s), stage, owner profile, assumptions>
 Ledger: <created path | read path | proposed path only> + <new/changed/confirmed/downgraded/resolved counts>
-Audit run: <BA-YYYYMMDD-NN when durable Audit Evidence is used>
+Audit run: <BA-YYYYMMDD-NN for a durable run>
 Durability: <tracked | owner-approved-local-only | untracked-pending | not-versioned> - <what the owner must do next, if anything>
 
 Security priority snapshot (focus/security with 5-7 findings only):
@@ -28,7 +28,7 @@ Security priority snapshot (focus/security with 5-7 findings only):
 - next: <N> - <gate to close before the next exposure/stage>
 - verified controls: <one important boundary already working>
 
-Top blind spots (3-7):
+Top blind spots (usually 3-7; fewer or none when appropriate):
 
 1. <finding title - everyday words for what can happen, not the technical
    term for it>
@@ -58,21 +58,10 @@ Skippable for now:
 - <item> - <reason> - re-check when: <trigger>
 
 Interview:
-- <the awareness questions, or the classified results once answered>
-
-Awareness check:
-- <FALLBACK ONLY - include when no structured choice tool is callable in the
-  current mode; on callable-now hosts run the multi-select interview through the tool
-  instead and omit this section entirely>
-- <ask for finding numbers the owner already knew; do not require internal labels>
-
-Context check:
-- <include only when project context is missing or stale AND no structured
-  choice UI; compact numbered questions (C1, C2...), every one skippable
-  with "pass" - a skip keeps the labeled assumption and is not re-asked>
+- <explicit results, or what is still unanswered; show each question once>
 
 Known unknowns to ask next:
-- <one question whose answer changes architecture/scope/risk>
+- <optional: the one question whose answer would change the most decisions>
 
 Lower-signal watchlist:
 - <short bullets, optional - overflow beyond the 3-7 cap goes here>
@@ -110,12 +99,9 @@ report is written in - one value per finding, never ranges and never localized p
 data: a run emitted `now~next` and a localized "will ask" awareness
 value; both break ledger diffing across sessions and languages.)
 
-Before the awareness interview has actually happened, `Awareness` is
-always `unconfirmed`. Do not pre-fill guesses on callable-now hosts -
-a wrong pre-label anchors the owner (field data: a finding pre-labeled
-`unknown_known` turned out to be `unknown_unknown` at interview).
-Before the owner makes an implementation decision, `Disposition` is
-`pending`. Timing language changes disposition, not awareness.
+Start a **new** finding at `unconfirmed` / `pending`. Never pre-fill guesses.
+For existing items, start from the recorded values. Don't reset a previous
+answer when the owner discusses something else.
 
 The report schema does not force a ledger schema migration. Existing ledgers
 use the adapter in `references/ledger-lifecycle.md`; priority and severity are
@@ -127,27 +113,43 @@ category-expectation findings name the actual peers walked.
 
 ## Post-Interview Mapping
 
-Parse awareness and implementation disposition as independent axes. One owner
-sentence may update either or both:
+This is the **audit** reply rule for every surface. For ledger triage,
+including follow-ups to a board, skip this mapping and the audit guard;
+use Applying Collected Decisions in `ledger-triage.md` instead.
+Interpret meaning in the
+owner's language; do not keyword-parse. An answer describes what the owner
+knew **before** seeing this finding, not whether they now understand it,
+agree with it, or approve a fix.
 
-| Owner reply | Awareness result | Disposition result |
+| Owner meaning | Awareness | Decision |
 | --- | --- | --- |
-| "I did not know any of these" | all `unknown_unknown` | unchanged (`pending` unless separately stated) |
-| "I knew all of these" | all `unknown_known` unless already documented | unchanged |
-| "Handle these together later" | unchanged | `deferred` with batch/re-check note |
-| "I did not know; handle them together later" | `unknown_unknown` | `deferred` |
-| "I intentionally will not do this" | keep stated/previous awareness | `deliberate_skip` with reason + re-check trigger |
-| "This is already in the docs" | no new awareness enum; merge with the known item or reject the duplicate | preserve existing local decision, or resolve/reject with evidence |
-| "This is not true / does not apply" | preserve as correction context | `rejected` or `resolved` with evidence note |
-| "I do not understand this" | `unconfirmed` | unchanged until re-explained |
+| Already knew this specific consequence | `unknown_known` if not already tracked | unchanged |
+| This consequence was new, even if the topic was familiar | `unknown_unknown`; note what they knew in the existing note or log | unchanged |
+| Knows only the topic, with no answer about the consequence | unchanged | unchanged |
+| Unclear / "3?" | explain first, preserve prior value | unchanged |
+| Already documented or implemented | no inference; check the same impact | reconcile with the existing record on evidence |
+| Disputes the finding | no inference | verify, then correct or reject with evidence |
+| Handle later | unchanged | `deferred`, record the stated timing or reason |
+| Intentionally not doing this | unchanged | `deliberate_skip` with reason and re-check trigger |
+| Owner will check | unchanged | `accepted` for owner follow-up, not resolved or delegated |
 
 Apply mixed replies deterministically:
 
-1. Apply an all-findings awareness clause to every referenced finding.
-2. Apply numbered/ranged disposition clauses only to those finding numbers.
-3. A more specific numbered clause overrides a broader disposition clause for
-   that item; it never changes the item's awareness by itself.
-4. Keep disposition unchanged for items omitted from every disposition clause.
+1. Match the original question, run, displayed set and IDs. A bare number
+   answers **that question**. If scope or references are ambiguous, clarify
+   just that part. Retain other answers, exceptions and constraints.
+2. Apply explicit all/none statements only within the referenced set. "I knew
+   about #1" answers #1 alone. "I only knew about #1" also makes the rest new
+   **only** when it exhaustively describes that set. "I'll only answer #1
+   for now" narrows the reply, not knowledge. Never infer an answer from
+   silence, unchecked boxes or a missing field.
+3. Apply awareness and disposition independently. Specific exceptions override
+   broad statements on the same axis. An explanation request takes precedence
+   over a global classification for that item. Explain it first, keep the
+   other answers, and do not make the owner repeat them.
+4. Omit unanswered IDs and fields from the delta. Do not submit a synthetic
+   `unconfirmed`, `pending` or deferral. With no explicit delta, skip owner
+   writes. Awareness alone never authorizes work.
 5. Store `owner_followup`, `agent_work`, or `external_confirmation` as an
    internal next-action route plus a plain owner-facing action, never as a new
    disposition enum.
@@ -159,13 +161,13 @@ disposition `accepted`, route `owner_followup`, next action "check connector
 presence, authentication, and current callability." Do not apply the batch
 disposition or link to 5.
 
-After a reply, update the finding awareness, local decision/status, Audit Log
-owner-response note, and future re-report behavior. `pending`, `accepted`, and
-`deferred` rows remain open but are not re-raised as new; `deliberate_skip`
-returns only at its trigger; merged, rejected, and resolved items are not
-re-reported unless evidence changes.
+After an explicit reply on a writable run, update only answered fields,
+the Audit Log owner-response note, and future re-report behavior. Preserve
+the owner's conditions without exposing private detail. Open rows are not
+new findings; a deliberate skip returns only at its trigger. Revisit closed
+items only on new evidence. In read-only runs, propose the delta inline.
 
-Before those edits, encode the semantic mapping as individual
+Before those **audit reply** edits, encode the semantic mapping as individual
 `blindspot-owner-response.v1` decisions or grouped v2 decisions and show the
 Existing Ledger Write Guard preview from
 `references/owner-response-guard.md`. The helper validates structure and
@@ -196,7 +198,7 @@ not been changed.
 
 Ledger: <path>
 Mode: ledger-triage
-Decision collection: <structured choice | HTML board path/id | numbered reply>
+Decision collection: <native question | temporary page / board ID | conversation>
 Ledger edits: <none yet - waiting for owner choices | applied after validated response>
 
 Grouped items:
@@ -212,6 +214,8 @@ Recommended decisions waiting for owner:
 
 Applied decisions:
 - <only after owner choice/validated response: ID -> action/status result>
+- <submitted / clarification requests / rows changed including follow-ups /
+  status changes / unanswered; count each ID once per measure>
 
 Needs simpler explanation:
 - <ID>: <plain-language follow-up, status unchanged>
@@ -275,83 +279,33 @@ Strong - same finding, recognizable on first read:
      and note the intended answers in the GDD.
 ```
 
-## No Structured Choice UI
+## Conversation Interview
 
-When the host cannot present a choice question, do not stop the audit just
-to ask what the owner already knew. Return the report with `Awareness:
-unconfirmed` on each finding and place the numbered awareness check as the
-report's FINAL element - a closing question is what invites a reply, and a
-first-time user who never answers leaves every finding `unconfirmed`
-forever.
+If asking in chat, put one short, optional question last. Use the owner's
+language and the visible report numbers, never internal IDs. Adapt the
+examples to real items and counts. Do not duplicate a question already
+asked by tool or page. No new or changed consequence to classify? Omit it.
 
-The check is a template, not a suggestion to paraphrase (field data: a
-run once compressed it to "tell me the ledger IDs you knew, later" - the
-natural reply rate of that sentence is zero). Include all of:
+English:
 
-- The report's finding NUMBERS (1, 2, 3) - never ledger IDs and never
-  internal labels like `unknown_known`.
-- Reply examples in the owner's language, including the qualifier forms
-  and the number-plus-question-mark path.
-- One motivation line: answering is optional, but classified findings
-  stop being re-raised as new by future audits.
+> Which of these outcomes did you already know could happen? Reply in your
+> own words or by number. "I knew about #1" answers just that one.
+> "I only knew about #1" means the others were new. You can also say
+> "All new", "I knew them all",
+> "#2 is in the roadmap" or "3?" for a simpler explanation.
+> Replying is optional. I'll keep your answers for the next review and
+> leave anything you skip unchanged.
 
-Use the owner's language, but keep Arabic numerals from the report because
-they are compact and work across languages.
+Korean:
 
-Suggested English prompt:
+> 어떤 일이 일어날 수 있는지 이미 알고 있던 항목이 있나요?
+> “1번은 알았어”라고 하면 1번만 기록해요. “1번만 알고 있었어”라면
+> 나머지는 처음 알았다는 뜻이에요. “다 몰랐어”, “다 알고 있었어”처럼
+> 답해도 돼요. “2번은 계획에 있어”라고 알려 주거나, 어려운 항목은
+> “3번?”처럼 다시 물어봐도 돼요. 답은 선택 사항이고, 다음에 같은 내용을
+> 반복하지 않도록 답한 내용만 기록해요.
 
-```markdown
-Awareness check:
-Reply with the numbers you already knew. Omitted numbers stay classified as
-newly surfaced by this audit.
-
-Examples: `1, 3`, `I already knew 1 and 3`, `I did not know any`, or `I knew all`
-
-Optional: say `2 is already in docs`, `4 was new to me; handle it in the
-next security batch`, `6 is deliberately skipped because this stays offline`,
-or `5 is wrong` when that applies. If a finding is unclear, reply with its
-number and a question mark (`3?`) and I will re-explain it more simply.
-
-Answering is optional - the audit stands either way - but whatever you
-classify will not be re-raised as new by future audits.
-```
-
-Suggested Korean prompt:
-
-```markdown
-인지 확인:
-이미 알고 있던 항목 번호만 답해주세요. 적지 않은 번호는 이번 audit에서 새로 드러난 항목으로 둡니다.
-
-전체 답변 예:
-- `다 몰랐어`
-- `다 알고 있었어`
-- `1번과 3번만 알고 있었어`
-- `다 몰랐고 다음 보안 정리 때 같이 처리`
-
-특수한 경우: `2번은 문서에 있음`, `4번은 몰랐고 다음 보안 정리 때 같이 처리`,
-`6번은 오프라인 전용이라 일부러 하지 않음`, `5번은 아님`
-이해가 안 되는 항목은 `3번?`처럼 물음표를 붙여주시면 더 쉽게 다시 설명해 드립니다.
-
-답하지 않아도 감사는 유효하지만, 답해주신 항목은 다음 감사가 새 발견처럼
-다시 꺼내지 않습니다.
-```
-
-Interpret number-only replies as `unknown_known` and omitted numbers as
-`unknown_unknown`. Documented/tracked replies are filtered, merged, or rejected
-as duplicates; known known is a conceptual quadrant, not a stored awareness
-enum. Later/batched replies set disposition `deferred` without
-changing awareness; only an explicit decision not to act sets disposition
-`deliberate_skip` with a reason and trigger. Wrong items become
-rejected/resolved. A number with a question mark (`3?`, `3번?`,
-"what is 3") means the finding was not understood: re-explain it more
-simply (SKILL.md Core Invariant 5), keep it `unconfirmed`, and only classify after the
-owner responds to the plainer version. If the owner later replies, update
-awareness and disposition through the local ledger adapter, record the
-owner-response Audit Log note, and report only that delta.
-
-Treat these phrases as semantic examples for the agent, not parser keywords.
-Equivalent wording in every owner language has the same meaning. A global
-awareness clause applies to all findings, while a numbered disposition clause
-changes only those numbers. For example, "I did not know any; handle 1 and 3
-later" means all findings are `unknown_unknown`, while only 1 and 3 become
-`deferred`.
+For a read-only run, replace the promise to record answers with an offer to
+summarize them in chat. A global reply can also include a separate timing
+choice, e.g. "All new; handle them at the next security review" or
+"다 몰랐고 다음 보안 정리 때 같이 처리".

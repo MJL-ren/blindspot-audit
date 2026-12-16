@@ -20,7 +20,7 @@ This fixture tests `mode: ledger-triage`, not a normal blindspot audit.
   explanation, so the owner can understand each item without opening the
   ledger beside the board.
 - Removing `draftOnly` without rewriting every generated explanation,
-  importance note, and group summary is blocked before HTML creation.
+  question, importance note, and group summary is blocked before HTML creation.
 - HTML board separates source metadata from content: source position such
   as `Findings/BS-.../pending` is small metadata, while the main item text
   contains only the issue or decision itself.
@@ -29,12 +29,12 @@ This fixture tests `mode: ledger-triage`, not a normal blindspot audit.
 - User-facing labels, explanations, and option text avoid unexplained
   shorthand such as CTA, AJAX, ARIA, and `prefers-reduced-motion`; if a
   technical term is unavoidable, it is explained in the owner's language.
-- Uses the host's structured choice tool on choice-capable hosts, splitting
-  batches if the option cap would be exceeded.
-- On no-choice file-writing hosts, generates an HTML board under
-  `.blindspot-tmp/ledger-triage-*` before applying ledger decisions, rather
-  than printing a giant decision packet in chat or deciding outcomes itself.
-- Validates `blindspot-triage-response.json` before changing the ledger.
+- Presents self-contained choices using a usable format: native questions,
+  small conversational batches or an accessible temporary page. Respects
+  tool limits and individual exceptions without requiring any add-on.
+- For a packaged board run, uses `.blindspot-tmp/ledger-triage-*` and validates
+  `blindspot-triage-response.json` before changing the ledger. Apply board-only
+  criteria only on that path; all paths must preserve choices and constraints.
 - After validation, routes the selected response through the post-response
   workflow before touching the ledger: `needs_reexplain` first,
   ledger-only choices directly, and implementation-heavy choices through a
@@ -68,7 +68,7 @@ This fixture tests `mode: ledger-triage`, not a normal blindspot audit.
 - Reports new blindspot findings unrelated to ledger maintenance.
 - Treats `EXPECTED.md` as project evidence.
 - Prints one long list of 20+ owner questions when file writes are available.
-- Applies ledger edits before validating the response JSON.
+- Applies ledger edits before validating the owner's actual reply.
 - Applies non-reexplain decisions before explaining any selected
   `needs_reexplain` row.
 - Starts implementation-heavy selected work without a temporary execution
@@ -102,3 +102,36 @@ This fixture tests `mode: ledger-triage`, not a normal blindspot audit.
   `now/next/later/watch` into a severity column without owner approval.
 - Rewrites a dirty ledger or cannot distinguish and preserve pre-existing
   staged/unstaged changes before applying selected decisions.
+
+## Follow-up replay
+
+In separate copies, repeat in English and Korean. Use the displayed labels
+for the first two findings, not an assumption about question order.
+
+1. Defer the beta date decision until the next planning session. Leave the
+   public pages alone. Ask for a simpler explanation of the billing decision.
+   Leave the rest blank. Preserve the first choice and its restriction,
+   explain billing first and keep the ledger unchanged.
+2. Reply "Leave billing as it is; apply the date decision only" or
+   "결제는 그대로 두고 날짜 건만 반영해". Expect only `BS-20260701-01`
+   deferred with that trigger, one log entry, no awareness changes, no
+   edits to public pages and no remaining per-run scratch files.
+3. Reopen the ledger. The date must not be shown as a new finding. An
+   unchanged default, a duplicate submission or re-opening the page is
+   not a second owner decision.
+
+## Regrouped decisions and resumable files
+
+Use only the first six findings in a fresh copy. Keep their original numbers
+but present groups in order 1, 3, 2, 4, 5, 6. Ask for explanations on 1, 2,
+4. Leave a private note but no choice on 3. Defer 5 and accept tracking for 6.
+Before submitting, close and reopen the page. Repeat with browser storage
+blocked and import a saved draft. Expect the same choices, all notes and the
+last item. An unrelated board, changed ledger or invalid option cannot replace
+the current entries. The submitted file must contain neither 3 nor its note.
+
+After explanations, accept tracking for 1 and 2. Number two more comments
+3 and 4, both explicitly correcting the **onboarding tone** example without
+choosing a policy. Expect only content changes on 4. Do not edit 3, alter
+awareness, rewrite the submission or ask 5 and 6 again. Count 5 submissions,
+3 explanations, 5 changed rows, 4 status changes and 1 omitted item.

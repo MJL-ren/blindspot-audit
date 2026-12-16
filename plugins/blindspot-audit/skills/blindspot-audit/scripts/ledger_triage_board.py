@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Create and manage temporary ledger-triage HTML decision boards.
 
-The board is a no-choice-host fallback: it collects owner decisions in a
+This optional board collects owner decisions in a
 browser and emits a JSON file the agent can validate before applying ledger
 edits. It never edits the ledger itself.
 """
@@ -52,7 +52,7 @@ PLAN_NAME = "ledger-triage-application-plan.md"
 SERVER_STATE_NAME = "server-state.json"
 SERVER_STATE_SCHEMA = "blindspot-triage-server.v1"
 LEDGER_SUGGESTIONS_NAME = "ledger-triage-ledger-suggestions.md"
-DRAFT_REVIEW_FIELDS = ("plainExplanation", "whyItMatters")
+DRAFT_REVIEW_FIELDS = ("plainExplanation", "whyItMatters", "decisionQuestion")
 DRAFT_GROUP_REVIEW_FIELDS = ("plainSummary",)
 DRAFT_SCAFFOLD_PREFIXES = (
     "Drafted from existing ledger rows.",
@@ -193,8 +193,8 @@ DEFAULT_OPTIONS = {
     "ko": [
         {
             "action": "accept",
-            "label": "추천대로 기록하기",
-            "tradeoff": "이 항목을 이 선택판의 추천 방향으로 원장에 기록합니다. 무엇을 하기로 한 것인지 나중에 다시 볼 수 있게 남깁니다.",
+            "label": "제안한 다음 단계에 동의",
+            "tradeoff": "아래에 표시된 범위까지만 진행합니다. 해결됐다는 뜻은 아닙니다.",
         },
         {
             "action": "defer",
@@ -225,8 +225,8 @@ DEFAULT_OPTIONS = {
     "en": [
         {
             "action": "accept",
-            "label": "Record the recommendation",
-            "tradeoff": "Apply the recommended ledger outcome and leave a clear note about what was accepted.",
+            "label": "Agree to the proposed next step",
+            "tradeoff": "Proceed only with the work shown here. This does not mark the issue as fixed.",
         },
         {
             "action": "defer",
@@ -257,8 +257,8 @@ DEFAULT_OPTIONS = {
     "ja": [
         {
             "action": "accept",
-            "label": "推奨どおり記録する",
-            "tradeoff": "この項目を推奨された方向で台帳に記録します。あとで何を受け入れたのか分かるように残します。",
+            "label": "提案された次の作業に同意する",
+            "tradeoff": "表示された範囲だけ進めます。解決済みにはなりません。",
         },
         {
             "action": "defer",
@@ -289,8 +289,8 @@ DEFAULT_OPTIONS = {
     "zh": [
         {
             "action": "accept",
-            "label": "按推荐记录",
-            "tradeoff": "把这个项目按推荐方向写入台账，并留下之后能看懂的记录。",
+            "label": "同意建议的下一步",
+            "tradeoff": "只执行这里列出的工作，不将问题标记为已解决。",
         },
         {
             "action": "defer",
@@ -321,8 +321,8 @@ DEFAULT_OPTIONS = {
     "es": [
         {
             "action": "accept",
-            "label": "Registrar la recomendación",
-            "tradeoff": "Aplica el resultado recomendado en el ledger y deja claro qué se aceptó.",
+            "label": "Aceptar el siguiente paso propuesto",
+            "tradeoff": "Solo se hará lo indicado aquí. El asunto no se marcará como resuelto.",
         },
         {
             "action": "defer",
@@ -505,7 +505,9 @@ def normalize_option(
     }
     if "noteRequired" in option:
         normalized["noteRequired"] = bool(option.get("noteRequired"))
-    if option.get("recommended") or action == recommended:
+    if action == "accept" and option.get("executionKind"):
+        normalized["executionKind"] = normalize_execution_kind(option["executionKind"], "")
+    if option.get("recommended") is True:
         normalized["recommended"] = True
     return normalized
 
@@ -559,6 +561,11 @@ def language_key(language: str) -> str:
     if text.startswith("es"):
         return "es"
     return "en"
+
+
+def default_title(language: str) -> str:
+    return {"en": "Blindspot Ledger Triage", "ko": "원장 항목 정리", "ja": "台帳の整理",
+            "zh": "整理台账", "es": "Revisar el registro"}[language_key(language)]
 
 
 def default_options_for_language(language: str) -> list[dict[str, str]]:
@@ -651,6 +658,7 @@ def normalize_board_data(raw: dict[str, Any], root: Path, ledger: Path) -> dict[
 
     normalized_groups = []
     item_ids: list[str] = []
+    numbers: set[int] = set()
     for group in groups:
         if not isinstance(group, dict):
             raise SystemExit("Each group must be an object")
@@ -668,6 +676,11 @@ def normalize_board_data(raw: dict[str, Any], root: Path, ledger: Path) -> dict[
                 raise SystemExit(f"Group {group_id!r} has an item without ledgerId")
             if ledger_id in item_ids:
                 raise SystemExit(f"Duplicate ledgerId in board input: {ledger_id}")
+            number = item.get("displayNumber")
+            if number is not None:
+                if type(number) is not int or not 1 <= number <= 9007199254740991 or number in numbers:
+                    raise SystemExit(f"Item {ledger_id} needs a unique positive displayNumber")
+                numbers.add(number)
             recommended = str(item.get("recommendedAction") or "keep_pending")
             if recommended not in ALLOWED_ACTIONS:
                 raise SystemExit(f"Item {ledger_id} has unknown recommendedAction: {recommended!r}")
@@ -694,7 +707,12 @@ def normalize_board_data(raw: dict[str, Any], root: Path, ledger: Path) -> dict[
                     )
                 option_ids.add(normalized_option["optionId"])
                 options.append(normalized_option)
-            if recommended not in {option["action"] for option in options}:
+            marked = [option for option in options if option.get("recommended")]
+            if len(marked) > 1:
+                raise SystemExit(f"Item {ledger_id} must not recommend multiple options")
+            if marked:
+                recommended = marked[0]["action"]
+            elif recommended not in {option["action"] for option in options}:
                 normalized_option = normalize_option(
                     {"action": recommended, "recommended": True},
                     recommended,
@@ -708,6 +726,12 @@ def normalize_board_data(raw: dict[str, Any], root: Path, ledger: Path) -> dict[
                         f"Item {ledger_id} has duplicate optionId: {normalized_option['optionId']}"
                     )
                 options.insert(0, normalized_option)
+            else:
+                matches = [option for option in options if option["action"] == recommended]
+                if len(matches) == 1:
+                    matches[0]["recommended"] = True
+                else:
+                    raise SystemExit(f"Item {ledger_id} needs one recommended option for {recommended}")
             ledger_summary = str(
                 item.get("ledgerSummary")
                 or item.get("ledgerText")
@@ -734,6 +758,7 @@ def normalize_board_data(raw: dict[str, Any], root: Path, ledger: Path) -> dict[
                 implementation_hint = "Before closing, verify both current files and Git history for exposed secrets."
             normalized = {
                 "ledgerId": ledger_id,
+                "displayNumber": number,
                 "itemType": normalize_item_type(item.get("itemType")),
                 "shortTitle": owner_facing_text(language, item.get("shortTitle") or ledger_id),
                 "ledgerLocation": ledger_location(item, section, ledger_id, current_status),
@@ -756,9 +781,7 @@ def normalize_board_data(raw: dict[str, Any], root: Path, ledger: Path) -> dict[
                 "status": item_status,
                 "intentDetail": item_intent_detail,
                 "secretChecklist": secret_checklist,
-                "responseAwareness": normalize_awareness(
-                    item.get("responseAwareness") or item.get("currentAwareness") or "unconfirmed"
-                ),
+                "responseAwareness": normalize_awareness(item.get("currentAwareness")),
                 "options": options,
             }
             if normalized["currentAwareness"] in {"unknown_unknown", "unconfirmed", *LOCALIZED_UNCONFIRMED}:
@@ -779,12 +802,19 @@ def normalize_board_data(raw: dict[str, Any], root: Path, ledger: Path) -> dict[
             }
         )
 
+    # Fill only missing numbers, without renumbering an existing interview.
+    available = (n for n in range(1, len(item_ids) + 1) if n not in numbers)
+    for group in normalized_groups:
+        for item in group["items"]:
+            if item["displayNumber"] is None:
+                item["displayNumber"] = next(available)
+
     return {
         "schema": BOARD_SCHEMA,
         "boardId": board_id,
         "createdAt": str(raw.get("createdAt") or utc_now()),
         "language": language,
-        "title": str(raw.get("title") or "Blindspot Ledger Triage"),
+        "title": str(raw.get("title") or default_title(language)),
         "projectName": str(raw.get("projectName") or root.name),
         "projectRoot": str(root),
         "ledgerPath": str(ledger),
@@ -799,6 +829,8 @@ def render_html(template_path: Path, board_data: dict[str, Any]) -> str:
     data_for_html = strip_internal_board_fields(
         {key: value for key, value in board_data.items() if not key.startswith("_")}
     )
+    # Bind drafts to this exact question set without exporting source paths or question text.
+    data_for_html["draftRevision"] = sha256_text(json.dumps(data_for_html, sort_keys=True))
     payload = json.dumps(data_for_html, ensure_ascii=False)
     # Script content cannot contain a literal closing script tag.
     payload = payload.replace("</", "<\\/")
@@ -832,7 +864,7 @@ def split_markdown_row(line: str) -> list[str]:
     text = line.strip()
     if not text.startswith("|") or "|" not in text[1:]:
         return []
-    return [cell.strip() for cell in text.strip("|").split("|")]
+    return [cell.strip() for cell in re.split(r"(?<!\\)\|", text[1:].removesuffix("|"))]
 
 
 def is_markdown_separator(cells: list[str]) -> bool:
@@ -860,16 +892,16 @@ def canonical_ledger_section(value: str) -> str:
     text = re.sub(r"\s+", " ", str(value or "")).strip()
     lowered = text.lower()
     normalized = normalize_header(text)
-    if lowered in {"findings", "finding"} or normalized in {"발견항목", "발견", "점검항목"}:
+    if lowered in {"findings", "finding", "hallazgos", "指摘事項", "发现项"} or normalized in {"발견항목", "발견", "점검항목"}:
         return "Findings"
-    if lowered in {"decision packet", "decisions"} or normalized in {
+    if lowered in {"decision packet", "decisions", "decisiones", "決定事項", "决策事项"} or normalized in {
         "결정묶음",
         "결정패킷",
         "결정항목",
         "결정대기",
     }:
         return "Decision Packet"
-    if lowered in {"resolved archive", "resolved"} or normalized in {
+    if lowered in {"resolved archive", "resolved", "archivo de resueltos", "解決済み", "已解决"} or normalized in {
         "해결된항목보관함",
         "해결항목",
         "해결됨",
@@ -897,40 +929,25 @@ def first_sentence(value: str, limit: int = 80) -> str:
     return sentence[: limit - 1].rstrip() + "..."
 
 
-def close_cue_present(value: str) -> bool:
-    text = re.sub(r"\s+", " ", str(value or "")).strip().lower()
-    if not text:
-        return False
-    return bool(
-        re.search(
-            r"(닫아도\s*됨|닫아도\s*됩니다|닫기|해결\s*처리|해결됨|이미\s*해결|"
-            r"완료|신경\s*안\s*써도|학습\s*제외|확인했으니\s*해결|"
-            r"can\s*close|close\s*this|already\s*resolved|resolved|done)",
-            text,
-        )
-    )
+# A quoted decision, a hypothetical outcome or a character's action is not
+# the owner's decision. Only exact values from a status column carry over.
+ACCEPTED = {"accepted", "수용됨", "승인", "승인됨", "承認済み", "受け入れ済み", "已接受", "aceptado", "aceptada"}
+DEFERRED = {"deferred", "보류", "보류됨", "延期", "已推迟", "aplazado", "aplazada", "diferido", "diferida"}
+CLOSED = {
+    "resolved", "rejected", "closed", "done", "해결", "해결됨", "거절", "거절됨",
+    "解決済み", "却下", "已解决", "已拒绝", "resuelto", "resuelta", "rechazado", "rechazada",
+}
 
 
-def reject_cue_present(value: str) -> bool:
-    text = re.sub(r"\s+", " ", str(value or "")).strip().lower()
-    if not text:
-        return False
-    return bool(re.search(r"(해당\s*없|하지\s*않|안\s*함|거절|제외|not\s*applicable|reject)", text))
-
-
-def defer_cue_present(value: str) -> bool:
-    text = re.sub(r"\s+", " ", str(value or "")).strip().lower()
-    if not text:
-        return False
-    return bool(re.search(r"(보류|나중|추후|다음에|defer|later)", text))
-
-
-def status_is_open(value: str) -> bool:
-    text = str(value or "").strip().lower()
-    if text in {"resolved", "rejected", "closed", "done", "해결", "해결됨", "거절", "거절됨"}:
-        return False
-    return True
-
+def infer_draft_recommendation(status: str) -> str:
+    value = status.strip().casefold()
+    if value in ACCEPTED:
+        return "accept"
+    if value in DEFERRED:
+        return "defer"
+    if value == "deliberate_skip":
+        return "reject"
+    return "keep_pending"
 
 def classify_draft_item(section: str, text: str, status: str) -> tuple[str, str]:
     lowered = f"{section} {text} {status}".lower()
@@ -940,72 +957,26 @@ def classify_draft_item(section: str, text: str, status: str) -> tuple[str, str]
         return "needs_external_confirmation", "external_confirmation"
     if looks_like_exposed_secret(lowered):
         return "quick_cleanup", "cheap_verification"
-    if status.lower() in {"accepted", "수용됨"}:
+    if status.casefold() in ACCEPTED:
         return "safe_accept", "ledger_only"
-    if status.lower() in {"deferred", "보류", "보류됨"}:
-        return "decision_bundle", "ledger_only"
     return "decision_bundle", "ledger_only"
 
 
 def infer_draft_status(row: dict[str, str], section: str) -> str:
-    status = table_value(row, "Status", "상태", "처리 상태", "상태값")
+    status = table_value(row, "Status", "상태", "처리 상태", "상태값", "状態", "ステータス", "状态", "Estado")
     if not status and section != "Decision Packet":
         status = table_value(row, "결정", "처리")
     return status
 
 
-def infer_draft_recommendation(status: str, awareness: str, ledger_summary: str, followup: str) -> str:
-    combined = " ".join(str(part or "") for part in (status, awareness, ledger_summary, followup))
-    if close_cue_present(combined):
-        return "resolved_candidate"
-    if reject_cue_present(combined):
-        return "reject"
-    if defer_cue_present(combined):
-        return "defer"
-    lowered_status = status.lower()
-    if lowered_status in {"accepted", "수용됨", "승인", "승인됨"}:
-        return "accept"
-    if lowered_status in {"deferred", "보류", "보류됨"}:
-        return "defer"
-    return "keep_pending"
-
-
-def draft_explanation(language: str, ledger_summary: str = "", followup: str = "") -> tuple[str, str, str]:
-    summary = first_sentence(ledger_summary, 120)
-    followup_text = first_sentence(followup, 120)
-    if language_key(language) == "ko":
-        explanation = (
-            f"원장에 적힌 핵심 내용은 '{summary}'입니다. 이 항목을 계속 열어 둘지, "
-            "확인 후 해결 후보로 볼지, 하지 않기로 기록할지 정하면 됩니다."
-            if summary != "Ledger item"
-            else "이 항목은 기존 원장에 열려 있는 항목입니다. 계속 추적할지, 확인 후 닫을지, 하지 않기로 기록할지 정하면 됩니다."
-        )
-        why = (
-            f"원장에 적힌 후속 제안은 '{followup_text}'입니다. 방향을 정해두면 다음 점검에서 같은 질문을 반복하지 않습니다."
-            if followup_text != "Ledger item"
-            else "이 항목을 그대로 두면 다음 점검에서도 계속 다시 보게 됩니다. 지금 방향만 정해도 원장이 훨씬 읽기 쉬워집니다."
-        )
-        return (
-            explanation,
-            why,
-            "이 항목을 이번에 어떻게 처리할까요?",
-        )
-    explanation = (
-        f"The ledger item says: '{summary}'. Decide whether to keep tracking it, defer it, reject it, or treat it as resolved after verification."
-        if summary != "Ledger item"
-        else "This is an open item from the existing ledger. Decide whether to keep tracking it, defer it, reject it, or treat it as resolved after verification."
-    )
-    why = (
-        f"The ledger's suggested next step is: '{followup_text}'. Recording a direction prevents the next audit from asking the same question again."
-        if followup_text != "Ledger item"
-        else "If this stays open without a decision, future audits will keep surfacing it. Even a small owner choice can make the ledger easier to use."
-    )
-    return (
-        explanation,
-        why,
-        "How should this item be handled now?",
-    )
-
+# These are editing prompts for the agent, never owner-ready explanations.
+DRAFT_PROMPTS = {
+    "ko": ("누가 언제 어떤 조건에서 겪는 일인가요?", "무엇이 달라지고, 어떤 경우엔 문제가 없나요?", "이번에 정할 것은 무엇인가요?"),
+    "ja": ("いつ、誰に、どんな条件で起きますか？", "何が変わり、どんな場合は問題になりませんか？", "今回は何を決めますか？"),
+    "zh": ("何时、在什么条件下、谁会遇到这种情况？", "有什么影响？什么情况下不会出现问题？", "这次需要决定什么？"),
+    "es": ("¿A quién le ocurre, cuándo y en qué condiciones?", "¿Qué cambia y cuándo no sería un problema?", "¿Qué hay que decidir ahora?"),
+    "en": ("Who is affected, when and under what conditions?", "What changes, and when would this not be a problem?", "What needs deciding now?"),
+}
 
 def draft_review_hashes(value: dict[str, Any], fields: tuple[str, ...]) -> dict[str, str]:
     return {
@@ -1052,7 +1023,9 @@ def unreviewed_draft_fields(data: dict[str, Any]) -> list[str]:
             else:
                 for field in DRAFT_REVIEW_FIELDS:
                     current = str(item.get(field) or "").strip()
-                    if any(current.startswith(prefix) for prefix in DRAFT_SCAFFOLD_PREFIXES):
+                    if current.startswith(DRAFT_SCAFFOLD_PREFIXES) or any(
+                        current in prompts for prompts in DRAFT_PROMPTS.values()
+                    ):
                         unreviewed.append(
                             f"groups[{group_index}].items[{item_index}].{field}"
                         )
@@ -1195,7 +1168,7 @@ def parse_ledger_tables(ledger: Path) -> list[dict[str, str]]:
     raw_section = ""
     headers: list[str] | None = None
     pending_header: list[str] | None = None
-    for raw_line in ledger.read_text(encoding="utf-8").splitlines():
+    for line_no, raw_line in enumerate(ledger.read_text(encoding="utf-8-sig").splitlines(), 1):
         heading = re.match(r"^##+\s+(.+?)\s*$", raw_line)
         if heading:
             raw_section = heading.group(1).strip()
@@ -1219,6 +1192,7 @@ def parse_ledger_tables(ledger: Path) -> list[dict[str, str]]:
         row = dict(zip(headers, padded[: len(headers)]))
         row["_section"] = section
         row["_sectionRaw"] = raw_section
+        row["_line"] = str(line_no)
         rows.append(row)
     return rows
 
@@ -1230,73 +1204,33 @@ def draft_item_from_row(row: dict[str, str], language: str) -> dict[str, Any] | 
     ledger_id = table_value(row, "ID", "Id", "식별자", "항목 ID", "항목ID")
     if not ledger_id:
         return None
-    if not re.match(r"^(BS|DP)-\d{8}-\d+", ledger_id):
+    if not re.fullmatch(r"(BS|DP)-\d{8}-\d+", ledger_id):
         return None
+    if ledger_id.startswith("DP-"):
+        section = "Decision Packet"
     status = infer_draft_status(row, section)
-    if not status_is_open(status):
+    if status.casefold() in CLOSED:
         return None
-    if section == "Decision Packet":
-        summary = table_value(row, "Decision", "Finding", "What", "결정", "항목", "내용", "요약")
-        recommended_text = table_value(
-            row, "Recommended option", "Recommended", "Recommendation", "추천", "권장 선택", "권장안"
-        )
-        options_text = table_value(row, "Options", "Choices", "선택지", "옵션")
-        why = table_value(row, "Why it matters", "Why", "왜 중요한가", "이유")
-        followup = table_value(
-            row,
-            "Next check / owner",
-            "Next check",
-            "Owner",
-            "Follow-up",
-            "Followup",
-            "후속 제안",
-            "후속제안",
-            "다음 확인",
-            "다음확인",
-            "확인",
-            "제안",
-        )
-        ledger_summary = summary
-        if recommended_text:
-            ledger_summary += f" Recommended: {recommended_text}."
-        if options_text:
-            ledger_summary += f" Options: {options_text}."
-        if why:
-            ledger_summary += f" Why: {why}."
-        if followup:
-            ledger_summary += f" Next: {followup}."
-    else:
-        summary = table_value(
-            row,
-            "Finding",
-            "Decision",
-            "Item",
-            "항목",
-            "발견",
-            "내용",
-            "문제",
-            "요약",
-            "사각지대",
-        )
-        followup = table_value(
-            row,
-            "Next check / owner",
-            "Next check",
-            "Owner",
-            "Follow-up",
-            "Followup",
-            "후속 제안",
-            "후속제안",
-            "다음 확인",
-            "다음확인",
-            "확인",
-            "제안",
-        )
-        ledger_summary = summary
-        if followup:
-            ledger_summary += f" Next: {followup}."
-    if not ledger_summary.strip():
+    is_packet = section == "Decision Packet"
+    summary = table_value(row, "Finding", "Item", "항목", "발견", "내용", "문제", "요약", "사각지대",
+                          "指摘", "項目", "发现", "问题", "Hallazgo", "Elemento")
+    if is_packet:
+        summary = table_value(row, "Decision", "What", "결정", "決定", "决策", "Decisión") or summary
+    if not summary:
         return None
+    followup = table_value(row, "Next check / owner", "Next check", "Follow-up", "Followup", "후속 제안",
+                           "다음 확인", "확인", "제안", "次の確認", "下一步", "Próxima comprobación")
+    context = {
+        "line": row.get("_line"),
+        "evidence": table_value(row, "Evidence", "Source", "Location", "근거", "증거", "위치", "根拠", "依据", "Evidencia"),
+        "nextCheck": followup,
+        "owner": table_value(row, "Owner", "담당자", "担当者", "负责人", "Responsable"),
+        "impact": table_value(row, "Why it matters", "Why", "Impact", "왜 중요한가", "이유", "영향", "影響", "影响", "Impacto"),
+    }
+    if is_packet:
+        context["proposed"] = table_value(row, "Recommended option", "Recommended", "Recommendation", "추천", "권장 선택", "권장안")
+        context["options"] = table_value(row, "Options", "Choices", "선택지", "옵션", "選択肢", "选项", "Opciones")
+
     awareness = table_value(
         row,
         "Awareness",
@@ -1306,29 +1240,29 @@ def draft_item_from_row(row: dict[str, str], language: str) -> dict[str, Any] | 
         "인지 분류",
         "인지분류",
         "Awareness classification",
+        "認知", "认知", "Conocimiento",
     ) or "unconfirmed"
     priority = table_value(row, "Priority", "Risk", "우선순위", "위험도", "중요도")
-    category, execution_kind = classify_draft_item(section, ledger_summary, status)
-    recommended_action = infer_draft_recommendation(status, awareness, ledger_summary, followup)
-    explanation, why_it_matters, decision_question = draft_explanation(language, summary or ledger_summary, followup)
+    source = " ".join([summary, *(value for value in context.values() if value)])
+    category, execution_kind = classify_draft_item(section, source, status)
+    explanation, why, question = DRAFT_PROMPTS[language_key(language)]
     item = {
         "ledgerId": ledger_id,
-        "shortTitle": first_sentence(summary or ledger_summary),
+        "shortTitle": first_sentence(summary),
         "ledgerSection": section or "Ledger",
-        "ledgerSummary": ledger_summary.strip(),
+        "ledgerSummary": one_line_preview(summary, 240),
+        "_source": {key: one_line_preview(value) for key, value in context.items() if value},
         "plainExplanation": explanation,
-        "whyItMatters": why_it_matters,
-        "decisionQuestion": decision_question,
+        "whyItMatters": why,
+        "decisionQuestion": question,
         "executionKind": execution_kind,
         "currentStatus": status,
         "currentAwareness": awareness,
-        "recommendedAction": recommended_action,
+        "recommendedAction": infer_draft_recommendation(status),
         "risk": priority,
     }
-    if looks_like_exposed_secret(ledger_summary):
+    if looks_like_exposed_secret(source):
         item["implementationHint"] = "Before closing, verify both current files and Git history for exposed secrets."
-    elif followup and execution_kind in {"implementation_plan", "external_confirmation", "owner_followup", "cheap_verification"}:
-        item["implementationHint"] = followup
     return {"category": category, "item": item}
 
 
@@ -1336,36 +1270,36 @@ def command_draft(args: argparse.Namespace) -> int:
     root, ledger = resolve_project_and_ledger(args.project_root, args.ledger)
     language = str(args.language or "en")
     grouped: dict[str, list[dict[str, Any]]] = {}
+    number = 0
     for row in parse_ledger_tables(ledger):
         drafted = draft_item_from_row(row, language)
         if not drafted:
             continue
+        number += 1
+        drafted["item"]["displayNumber"] = number
         grouped.setdefault(drafted["category"], []).append(drafted["item"])
+
     if getattr(args, "include_ledger_hygiene", False):
         for drafted in draft_hygiene_items(ledger, language):
             grouped.setdefault(drafted["category"], []).append(drafted["item"])
     if not grouped:
         raise SystemExit("No open Findings or Decision Packet rows found for draft board input")
 
+    key = language_key(language)
     titles = {
-        "quick_cleanup": "Quick cleanup candidates",
-        "safe_accept": "Safe accept candidates",
-        "decision_bundle": "Decision bundle",
-        "needs_external_confirmation": "External confirmation items",
-        "needs_owner_detail": "Owner detail needed",
-        "needs_reexplain": "Needs clearer explanation",
+        "quick_cleanup": {"en": "Quick checks", "ko": "확인 후 정리할 항목", "ja": "確認後に整理", "zh": "确认后整理", "es": "Comprobaciones rápidas"},
+        "safe_accept": {"en": "Tracking", "ko": "계속 확인할 항목", "ja": "継続して確認", "zh": "继续跟进", "es": "Seguimiento"},
+        "decision_bundle": {"en": "Open decisions", "ko": "결정할 항목", "ja": "判断する項目", "zh": "待决定事项", "es": "Decisiones pendientes"},
+        "needs_external_confirmation": {"en": "External checks", "ko": "외부 확인이 필요한 항목", "ja": "外部への確認", "zh": "需要外部确认", "es": "Consultas externas"},
     }
-    if language_key(language) == "ko":
-        titles.update(
-            {
-                "quick_cleanup": "빠르게 정리할 후보",
-                "safe_accept": "승인하면 추적 가능한 항목",
-                "decision_bundle": "묶어서 결정할 항목",
-                "needs_external_confirmation": "외부 확인이 필요한 항목",
-                "needs_owner_detail": "사용자 판단이 필요한 항목",
-                "needs_reexplain": "다시 설명이 필요한 항목",
-            }
-        )
+    group_prompt = {
+        "ko": "각 항목의 결정이 서로에게 어떤 영향을 주나요?",
+        "en": "Which decisions depend on each other?",
+        "ja": "どの判断が互いに影響しますか？",
+        "zh": "哪些决定相互影响？",
+        "es": "¿Qué decisiones dependen unas de otras?",
+    }[key]
+
     groups = []
     for category, items in grouped.items():
         for item in items:
@@ -1373,8 +1307,8 @@ def command_draft(args: argparse.Namespace) -> int:
         group = {
             "groupId": slugify_group_id(category),
             "category": category,
-            "title": titles.get(category, category),
-            "plainSummary": "Drafted from existing ledger rows. Review explanations, recommendations, and options before creating the board.",
+            "title": titles[category][key],
+            "plainSummary": group_prompt,
             "items": items,
         }
         group["_draftReview"] = draft_review_hashes(
@@ -1385,9 +1319,9 @@ def command_draft(args: argparse.Namespace) -> int:
     data = {
         "schema": BOARD_SCHEMA,
         "draftOnly": True,
-        "boardId": str(args.board_id or f"ledger-triage-{root.name}-{datetime.now().strftime('%Y%m%d')}"),
+        "boardId": str(args.board_id or f"ledger-triage-{root.name}-{secrets.token_hex(6)}"),
         "language": language,
-        "title": str(args.title or "Blindspot Ledger Triage"),
+        "title": str(args.title or default_title(language)),
         "projectName": str(args.project_name or root.name),
         "groups": groups,
     }
@@ -1396,7 +1330,7 @@ def command_draft(args: argparse.Namespace) -> int:
     print(f"Wrote draft board input: {safe_display_text(args.out)}")
     print(f"Drafted {sum(len(group['items']) for group in groups)} item(s) in {len(groups)} group(s).")
     print(
-        "Review and edit every generated plainExplanation and whyItMatters, plus "
+        "Review _source and displayNumber; edit plainExplanation, whyItMatters, decisionQuestion, "
         "group summaries, recommendations, options, and executionKind before create."
     )
     print("Keep _draftReview metadata; create uses it to detect unchanged scaffold text.")
@@ -1449,8 +1383,8 @@ def command_create(args: argparse.Namespace) -> int:
 
     print(f"Created ledger triage board: {safe_display_text(html_path)}")
     print(f"Board directory: {safe_display_text(board_dir)}")
-    write_optional_text_file(getattr(args, "write_board_dir", None), str(board_dir))
     if getattr(args, "serve", False):
+        # The serving path publishes the directory only after binding and writing its URL.
         return command_serve(
             argparse.Namespace(
                 board_dir=board_dir,
@@ -1460,6 +1394,7 @@ def command_create(args: argparse.Namespace) -> int:
                 write_board_dir=getattr(args, "write_board_dir", None),
             )
         )
+    write_optional_text_file(getattr(args, "write_board_dir", None), str(board_dir))
     return 0
 
 
@@ -1844,9 +1779,9 @@ def validate_response(board_dir: Path, *, check_current_ledger_hash: bool = True
             option = action_options[0] if action_options else None
         if not option:
             raise SystemExit(f"Response action {action!r} is not an offered option for {ledger_id}")
-        awareness = decision.get("awareness")
-        if awareness not in ALLOWED_AWARENESS:
-            raise SystemExit(f"Response includes unknown awareness for {ledger_id}: {awareness!r}")
+        item = item_by_id[ledger_id]
+        if decision.get("awareness") != normalize_awareness(item.get("currentAwareness")):
+            raise SystemExit(f"Triage cannot change awareness for {ledger_id}")
         if action in {"keep_pending", "needs_reexplain"} and any(
             str(decision.get(field) or "").strip()
             for field in ("status", "intentDetail", "statusIntent")
@@ -1860,7 +1795,6 @@ def validate_response(board_dir: Path, *, check_current_ledger_hash: bool = True
                 f"expected {expected_status!r}/{expected_intent_detail!r}, "
                 f"got {response_status!r}/{response_intent_detail!r}"
             )
-        item = item_by_id.get(str(ledger_id), {})
         if (
             action == "resolved_candidate"
             and resolved_candidate_note_required(item, option)
@@ -1911,7 +1845,12 @@ def response_application_review(board_dir: Path, response: dict[str, Any]) -> di
         ledger_id = str(decision.get("ledgerId"))
         action = str(decision.get("action"))
         item = item_map.get(ledger_id, {})
-        execution_kind = str(item.get("executionKind") or "ledger_only")
+        option_id = str(decision.get("optionId") or "").strip()
+        option = next(
+            opt for opt in item["options"]
+            if opt["action"] == action and (not option_id or opt["optionId"] == option_id)
+        )
+        execution_kind = option.get("executionKind") or item.get("executionKind") or "ledger_only"
         if action == "needs_reexplain":
             bucket = "needs_reexplain"
         elif action == "resolved_candidate":
@@ -1923,16 +1862,19 @@ def response_application_review(board_dir: Path, response: dict[str, Any]) -> di
         else:
             bucket = "ledger_only"
         buckets[bucket].append(ledger_id)
-        note = one_line_preview(decision.get("note") or "")
+        # Only shorten console previews. A condition may be at the end of a note.
+        note = str(decision.get("note") or "").strip()
         status, intent_detail = normalize_status_detail(decision, action)
         summary = {
             "ledgerId": ledger_id,
+            "displayNumber": item.get("displayNumber"),
             "itemType": str(item.get("itemType") or "ledger_row"),
             "title": str(item.get("shortTitle") or ledger_id),
             "ledgerSection": str(item.get("ledgerSection") or ""),
             "ledgerLocation": str(item.get("ledgerLocation") or ""),
             "ledgerSummary": one_line_preview(item.get("ledgerSummary") or ""),
             "action": action,
+            "optionId": option["optionId"],
             "bucket": bucket,
             "executionKind": execution_kind,
             "status": status,
@@ -1963,6 +1905,8 @@ def response_application_review(board_dir: Path, response: dict[str, Any]) -> di
         "workflow": workflow,
         "buckets": buckets,
         "selectedCount": len(response.get("decisions") or []),
+        "clarificationCount": len(buckets["needs_reexplain"]),
+        "omittedCount": len(item_map) - len(decision_summaries),
         "decisions": decision_summaries,
         "noteConstraints": note_constraints,
         "closureNotes": closure_notes,
@@ -1973,10 +1917,10 @@ def response_application_review(board_dir: Path, response: dict[str, Any]) -> di
 def format_decision_line(decision: dict[str, Any]) -> str:
     status = decision.get("status") or "-"
     detail = decision.get("intentDetail") or "-"
-    note = f" note: {decision['note']}" if decision.get("note") else ""
+    note = f" note: {safe_display_text(decision['note'])}" if decision.get("note") else ""
     return (
         f"- {decision['ledgerId']} - {decision.get('title') or decision['ledgerId']}: "
-        f"action={decision['action']}; bucket={decision['bucket']}; "
+        f"action={decision['action']}; option={decision['optionId']}; bucket={decision['bucket']}; "
         f"status={status}; intentDetail={detail}; executionKind={decision['executionKind']}.{note}"
     )
 
@@ -2017,13 +1961,13 @@ def write_application_plan(board_dir: Path, marker: dict[str, Any], review: dict
     lines.extend(["", "## Owner Notes As Constraints", ""])
     if review["noteConstraints"]:
         for decision in review["noteConstraints"]:
-            lines.append(f"- {decision['ledgerId']}: {decision['note']}")
+            lines.append(f"- {decision['ledgerId']}: {safe_display_text(decision['note'])}")
     else:
         lines.append("- No owner note constraints were submitted.")
     lines.extend(["", "## Ledger-Only Owner Notes", ""])
     if review["closureNotes"]:
         for decision in review["closureNotes"]:
-            lines.append(f"- {decision['ledgerId']}: {decision['note']}")
+            lines.append(f"- {decision['ledgerId']}: {safe_display_text(decision['note'])}")
     else:
         lines.append("- No ledger-only closure notes were submitted.")
     lines.extend(["", "## Secret Handling Checklist", ""])
@@ -2071,7 +2015,7 @@ def write_application_plan(board_dir: Path, marker: dict[str, Any], review: dict
 def ledger_suggestion_line(decision: dict[str, Any]) -> str:
     status = decision.get("status") or "-"
     detail = decision.get("intentDetail") or "-"
-    note = f"; owner note: {decision['note']}" if decision.get("note") else ""
+    note = "; owner note: review privately before applying" if decision.get("note") else ""
     if decision.get("itemType") == "ledger_section":
         return (
             f"- {decision['ledgerId']}: review `{decision.get('ledgerLocation') or decision.get('ledgerSection')}` "
@@ -2080,7 +2024,7 @@ def ledger_suggestion_line(decision: dict[str, Any]) -> str:
         )
     return (
         f"- {decision['ledgerId']}: update only this ledger row/archive entry "
-        f"(action={decision['action']}; status={status}; intentDetail={detail}{note})."
+        f"(action={decision['action']}; option={decision['optionId']}; status={status}; intentDetail={detail}{note})."
     )
 
 
@@ -2104,7 +2048,7 @@ def write_ledger_suggestions(board_dir: Path, marker: dict[str, Any], review: di
             "",
             "## Audit Log Draft",
             "",
-            audit_log_suggestion(marker, review["selectedCount"], (board_dir / PLAN_NAME).exists(), review.get("language", "en")),
+            audit_log_suggestion(marker, review, (board_dir / PLAN_NAME).exists()),
             "",
             "## Safety Notes",
             "",
@@ -2118,22 +2062,26 @@ def write_ledger_suggestions(board_dir: Path, marker: dict[str, Any], review: di
 
 
 def audit_log_suggestion(
-    marker: dict[str, Any], selected_count: int, plan_existed: bool, language: str = "en"
+    marker: dict[str, Any], review: dict[str, Any], plan_existed: bool,
+    *, cleaned: bool = False,
 ) -> str:
     today = datetime.now().strftime("%Y-%m-%d")
-    if language_key(language) == "ko":
-        plan_note = "임시 계획이 있었음; 삭제 또는 결과 기록 확인 필요" if plan_existed else "남은 임시 계획 없음"
+    selected_count = review["selectedCount"]
+    clarify, omitted = review["clarificationCount"], review["omittedCount"]
+    if language_key(review["language"]) == "ko":
+        plan_note = "임시 계획 사용" if plan_existed else "임시 계획 없음"
+        cleanup = "임시 선택판 정리 완료" if cleaned else "임시 선택판 정리 전"
         return (
             f"{today} | <호스트> | ledger-triage | <범위> | board {marker.get('boardId')}; "
-            f"선택 {selected_count}건 적용 또는 안전 기록; 임시 선택판 정리 완료; {plan_note}."
+            f"선택 {selected_count}건; 재설명 {clarify}건; 미선택 {omitted}건; "
+            f"후속 포함 변경 <건수>; 상태 변경 <건수>; {cleanup}; {plan_note}."
         )
-    plan_note = (
-        "temporary plan existed; confirm deleted or outcome recorded" if plan_existed else "no temporary plan remaining"
-    )
+    plan_note = "temporary plan used" if plan_existed else "no temporary plan"
+    cleanup = "temp cleanup completed" if cleaned else "temp cleanup pending"
     return (
         f"{today} | <host> | ledger-triage | <scope> | board {marker.get('boardId')}; "
-        f"{selected_count} selected decision(s) applied or safely recorded; "
-        f"temp cleanup completed; {plan_note}."
+        f"{selected_count} selections; {clarify} clarification requests; {omitted} omitted; "
+        f"<count> rows changed including follow-up; <count> status changes; {cleanup}; {plan_note}."
     )
 
 
@@ -2151,6 +2099,8 @@ def command_validate(args: argparse.Namespace) -> int:
         f"{safe_display_text(marker['boardId'])} ({safe_display_text(board_dir)})"
     )
     print(f"Next workflow: {safe_display_text(review['workflow'])}")
+    print(f"Submitted: {review['selectedCount']}; clarification: {review['clarificationCount']}; "
+          f"omitted: {review['omittedCount']}. Count changed rows and status changes from the final diff.")
     if review["buckets"]["needs_reexplain"]:
         print(
             "Re-explain first: "
@@ -2167,8 +2117,10 @@ def command_validate(args: argparse.Namespace) -> int:
         status = decision["status"] or "-"
         intent_detail = decision["intentDetail"] or "-"
         print(
-            f"- {safe_display_text(decision['ledgerId'])}: "
+            f"- #{decision['displayNumber'] or '?'} {safe_display_text(decision['ledgerId'])}: "
+            f"{safe_display_text(one_line_preview(decision['title'], 80))} | "
             f"action={safe_display_text(decision['action'])} "
+            f"option={safe_display_text(decision['optionId'])} "
             f"executionKind={safe_display_text(decision['executionKind'])} "
             f"bucket={safe_display_text(decision['bucket'])} "
             f"status={safe_display_text(status)} "
@@ -2179,14 +2131,14 @@ def command_validate(args: argparse.Namespace) -> int:
         for decision in review["noteConstraints"]:
             print(
                 f"- {safe_display_text(decision['ledgerId'])}: "
-                f"{safe_display_text(decision['note'])}"
+                f"{safe_display_text(one_line_preview(decision['note']))}"
             )
     if review["closureNotes"]:
         print("Owner notes that may justify ledger-only closure or deferral:")
         for decision in review["closureNotes"]:
             print(
                 f"- {safe_display_text(decision['ledgerId'])}: "
-                f"{safe_display_text(decision['note'])}"
+                f"{safe_display_text(one_line_preview(decision['note']))}"
             )
     if review["secretChecks"]:
         print("Secret cleanup checks before closure:")
@@ -2205,6 +2157,9 @@ def command_validate(args: argparse.Namespace) -> int:
                 f"{safe_display_text(plan_path)}"
             )
     if getattr(args, "write_ledger_suggestions", False):
+        if review["workflow"] == "reexplain_first":
+            print("Skipped ledger suggestions: re-explain selected items first.")
+            return 0
         suggestions_path = write_ledger_suggestions(board_dir, marker, review)
         print(
             "Wrote temporary ledger suggestions: "
@@ -2242,9 +2197,9 @@ def command_cleanup(args: argparse.Namespace) -> int:
         safe_display_text(
             audit_log_suggestion(
                 marker,
-                review["selectedCount"],
+                review,
                 plan_existed,
-                review.get("language", "en"),
+                cleaned=True,
             )
         )
     )

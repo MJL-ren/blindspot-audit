@@ -62,7 +62,7 @@ header h1 {
   margin: 0 0 7px;
   max-width: 980px;
   font-family: "Segoe UI", system-ui, sans-serif;
-  font-size: clamp(28px, 4vw, 48px);
+  font-size: 34px;
   font-weight: 800;
   line-height: 1.02;
   letter-spacing: 0;
@@ -203,6 +203,8 @@ button:hover { filter: brightness(0.985); }
   margin: 9px 0 13px;
 }
 .badge {
+  max-width: 100%;
+  overflow-wrap: anywhere;
   border: 1px solid var(--line);
   border-radius: 999px;
   padding: 5px 10px;
@@ -239,6 +241,11 @@ button:hover { filter: brightness(0.985); }
   color: var(--ink);
 }
 .decision-question {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
   margin: 13px 0 9px;
   padding: 12px 14px;
   border: 1px solid var(--line);
@@ -246,6 +253,9 @@ button:hover { filter: brightness(0.985); }
   background: #f5f3ee;
   font-weight: 800;
 }
+.decision-question span { flex: 1 1 16rem; overflow-wrap: anywhere; }
+.clear-choice { font-size: 14px; padding: 6px 10px; }
+.clear-choice:disabled { opacity: 0.5; cursor: default; }
 .options {
   display: grid;
   gap: 11px;
@@ -344,8 +354,7 @@ pre {
   word-break: break-word;
 }
 @media (max-width: 760px) {
-  body::before { inset-top: 128px; }
-  .steps { grid-template-columns: 1fr; }
+  body::before { top: 128px; }
   .group-head { flex-direction: column; }
   .group-actions { width: 100%; }
   .group-actions button { flex: 1; }
@@ -354,7 +363,7 @@ pre {
 
 header {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   gap: 12px 24px;
   align-items: center;
 }
@@ -429,11 +438,9 @@ header p {
 .block.why {
   outline-color: rgba(245, 184, 0, 0.26);
 }
-.options {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
+.options { grid-template-columns: minmax(0, 1fr); }
 .option {
-  min-height: 134px;
+  min-height: 76px;
   align-content: start;
   position: relative;
 }
@@ -460,12 +467,27 @@ header p {
   outline: 1px solid var(--line);
   border-top: 5px solid var(--accent);
 }
+header, main { overflow-wrap: anywhere; }
+.summary > *, .option > *, .group-head > *, .submit-panel > * { min-width: 0; }
+.draft-tools, .submit-panel > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.draft-tools { padding-top: 12px; border-top: 1px solid var(--line); }
+.draft-tools label { margin-right: auto; font-weight: 600; }
+.draft-tools input { accent-color: var(--purple); }
+.draft-tools button { font-size: 14px; padding: 8px 12px; }
+#draft-status { font-size: 14px; }
 @media (max-width: 980px) {
-  header {
-    grid-template-columns: 1fr;
-  }
-  header p,
-  .options { grid-template-columns: 1fr; }
+  header { grid-template-columns: minmax(0, 1fr); }
+  header h1 { font-size: 26px; }
+  header p { grid-column: 1; }
+}
+@media (max-width: 760px) {
+  .steps { grid-template-columns: minmax(0, 1fr); }
+  .draft-tools label { width: 100%; }
 }
 </style>
 </head>
@@ -486,11 +508,19 @@ header p {
       <div id="progress-text"></div>
       <div class="progressbar" aria-hidden="true"><div id="progress-fill"></div></div>
       <div class="hint" id="partial-hint"></div>
+      <div class="draft-tools">
+        <label><input type="checkbox" id="remember"> <span id="remember-label"></span></label>
+        <button type="button" id="save-draft"></button>
+        <button type="button" id="load-draft"></button>
+        <input hidden type="file" id="draft-file" accept=".json,application/json">
+      </div>
+      <div class="status" id="draft-status" role="status"></div>
     </section>
     <div id="groups"></div>
     <section class="submit-panel">
       <strong id="submit-title"></strong>
-      <span class="status" id="submit-status"></span>
+      <span class="status" id="submit-status" role="status"></span>
+      <div><button id="forget-draft" type="button" hidden></button></div>
       <div>
         <button class="primary" id="submit-button" type="button"></button>
         <button id="copy-button" type="button"></button>
@@ -512,8 +542,9 @@ header p {
         stepChooseTitle: "2. 처리할 것만 선택하기",
         stepChoose: "추천을 그대로 고를 수도 있고, 다른 선택을 고를 수도 있습니다.",
         stepSubmitTitle: "3. 선택한 것만 제출하기",
-        stepSubmit: "선택한 항목만 응답 JSON에 들어갑니다. 고르지 않은 항목은 처리하지 않습니다.",
-        groupApply: "이 묶음 추천 선택",
+        stepSubmit: "선택한 답과 그 메모만 제출됩니다. 나머지는 그대로 남아요.",
+        groupApply: "빈 항목에만 추천 적용",
+        clearChoice: "선택 지우기",
         itemsNoun: "항목",
         ledgerSummaryLabel: "항목 내용",
         explanationLabel: "항목의 이해를 위한 설명",
@@ -524,7 +555,7 @@ header p {
         resolvedNoteRequired: "이 항목은 짧은 메모가 필요합니다. 어떤 언어로든 적어주세요: {ids}",
         submitTitle: "선택한 결정 제출",
         selectedLabel: "개 선택됨",
-        partialHint: "선택하지 않은 항목은 응답 JSON에 포함되지 않고 ledger에서도 그대로 남습니다.",
+        partialHint: "선택하지 않은 항목은 바뀌지 않습니다. 메모도 선택한 항목만 전송됩니다.",
         chooseAny: "처리할 항목을 하나 이상 선택한 뒤 제출하세요.",
         ready: "선택한 항목만 제출할 수 있습니다.",
         missing: "아직 선택한 항목이 없습니다.",
@@ -532,7 +563,18 @@ header p {
         copyButton: "응답 JSON 복사",
         showButton: "응답 JSON 보기",
         saved: "응답 저장 완료. 에이전트에게 '답 다 넣었어'라고 말하고 이 탭은 닫아도 됩니다.",
-        downloaded: "서버 저장이 막혀 응답 JSON을 다운로드했습니다. 다운로드 폴더에 그대로 둔 채 에이전트에게 '답 다 넣었어'라고 말하고 이 탭은 닫아도 됩니다.",
+        remember: "이 브라우저에 선택과 메모 자동 저장",
+        saveDraft: "초안 파일 저장",
+        loadDraft: "초안 불러오기",
+        forgetDraft: "이 브라우저에 저장한 초안 지우기",
+        draftHint: "미선택 메모와 읽던 위치까지 저장합니다. 공유 기기라면 자동 저장을 꺼 주세요.",
+        draftSaved: "이어서 작성할 수 있도록 이 브라우저에 저장했어요.",
+        draftRestored: "초안을 불러왔어요. 아직 제출하지 않았어요.",
+        draftUnavailable: "브라우저에 저장할 수 없어요. 창을 닫기 전에 초안 파일을 저장하세요.",
+        draftOff: "현재 입력은 유지됩니다. 이어 쓰려면 초안 파일을 저장하세요.",
+        draftInvalid: "이 선택판에 맞는 초안이 아니에요. 작성 중인 답은 그대로예요.",
+        replaceDraft: "지금 작성 중인 내용을 불러온 초안으로 바꿀까요?",
+        downloaded: "선택한 답을 다운로드했습니다. 다운로드 폴더에 그대로 두거나 에이전트가 읽을 수 있게 파일을 첨부하고 ‘답 다 넣었어’라고 알려주세요. 저장을 확인하면 이 탭은 닫아도 됩니다.",
         copied: "응답 JSON을 복사했습니다.",
         clipboardBlocked: "클립보드가 막혀 있습니다. 아래 미리보기에서 복사해주세요.",
         recommended: "추천",
@@ -571,8 +613,9 @@ header p {
         stepChooseTitle: "2. Choose only what to process",
         stepChoose: "Use the recommendation or choose a different outcome.",
         stepSubmitTitle: "3. Submit selected items",
-        stepSubmit: "Only selected items go into the response JSON. Unselected items are left alone.",
-        groupApply: "Select recommendations in this group",
+        stepSubmit: "Only selected answers and their notes are submitted. Everything else stays unchanged.",
+        groupApply: "Fill blanks with recommendations",
+        clearChoice: "Clear choice",
         itemsNoun: "items",
         ledgerSummaryLabel: "Ledger item",
         explanationLabel: "Explanation for this item",
@@ -583,7 +626,7 @@ header p {
         resolvedNoteRequired: "These items need a short note in any language before submit: {ids}",
         submitTitle: "Submit selected decisions",
         selectedLabel: "selected",
-        partialHint: "Unselected items are not included in the response JSON and remain unchanged in the ledger.",
+        partialHint: "Unanswered items stay unchanged. Only notes for selected items are sent.",
         chooseAny: "Choose at least one item before submitting.",
         ready: "You can submit the selected items.",
         missing: "No items are selected yet.",
@@ -591,7 +634,18 @@ header p {
         copyButton: "Copy response JSON",
         showButton: "Show response JSON",
         saved: "Response saved. Tell the agent the answers are ready; you can close this tab.",
-        downloaded: "Server save was blocked, so the response JSON was downloaded. Leave it in Downloads, tell the agent the answers are ready, and you can close this tab.",
+        remember: "Autosave choices and notes in this browser",
+        saveDraft: "Save draft file",
+        loadDraft: "Open draft",
+        forgetDraft: "Remove draft from this browser",
+        draftHint: "Includes unsubmitted notes and reading position. Turn off on a shared device.",
+        draftSaved: "Draft saved in this browser.",
+        draftRestored: "Draft restored. Nothing was submitted.",
+        draftUnavailable: "Browser storage unavailable. Save a draft file before closing.",
+        draftOff: "Your entries are still here. Save a draft file to resume later.",
+        draftInvalid: "This draft does not match this board. Your entries haven't changed.",
+        replaceDraft: "Replace your current entries with this draft?",
+        downloaded: "Check the downloaded response. Leave it in Downloads or attach it if the agent cannot access it. Tell the agent you're done, then close this tab.",
         copied: "Copied response JSON.",
         clipboardBlocked: "Clipboard is blocked. Copy from the preview below.",
         recommended: "Recommended",
@@ -630,8 +684,9 @@ header p {
         stepChooseTitle: "2. 処理する項目だけ選ぶ",
         stepChoose: "推奨を選ぶことも、別の選択をすることもできます。",
         stepSubmitTitle: "3. 選んだ項目だけ送信",
-        stepSubmit: "選択した項目だけが response JSON に入ります。未選択の項目はそのままです。",
-        groupApply: "このグループの推奨を選択",
+        stepSubmit: "選択した回答とそのメモだけを送信します。未選択の項目はそのままです。",
+        groupApply: "未回答にのみ推奨を適用",
+        clearChoice: "選択を解除",
         itemsNoun: "項目",
         ledgerSummaryLabel: "台帳の項目",
         explanationLabel: "この項目を理解するための説明",
@@ -642,7 +697,7 @@ header p {
         resolvedNoteRequired: "この項目には短いメモが必要です。任意の言語で書いてください: {ids}",
         submitTitle: "選択した決定を送信",
         selectedLabel: "件選択",
-        partialHint: "未選択の項目は response JSON に入らず、台帳でも変更されません。",
+        partialHint: "未回答の項目は変更しません。選択した項目のメモだけを送信します。",
         chooseAny: "少なくとも 1 件選んでから送信してください。",
         ready: "選択した項目を送信できます。",
         missing: "まだ項目が選択されていません。",
@@ -650,8 +705,19 @@ header p {
         copyButton: "JSON をコピー",
         showButton: "JSON を表示",
         saved: "回答を保存しました。エージェントに回答完了を伝えてください。このタブは閉じても大丈夫です。",
-        downloaded: "サーバー保存ができなかったため response JSON をダウンロードしました。Downloads に置いたままエージェントに回答完了を伝えてください。このタブは閉じても大丈夫です。",
-        copied: "response JSON をコピーしました。",
+        remember: "このブラウザーに選択とメモを自動保存",
+        saveDraft: "下書きを保存",
+        loadDraft: "下書きを開く",
+        forgetDraft: "このブラウザーの下書きを削除",
+        draftHint: "未選択のメモと読んでいた位置も保存します。共有端末ではオフにしてください。",
+        draftSaved: "このブラウザーに下書きを保存しました。",
+        draftRestored: "下書きを復元しました。まだ送信していません。",
+        draftUnavailable: "自動保存ができません。閉じる前に下書きをファイルに保存してください。",
+        draftOff: "入力内容は残っています。後で続けるには下書きを保存してください。",
+        draftInvalid: "この回答画面に対応する下書きではありません。入力内容はそのままです。",
+        replaceDraft: "今の入力内容をこの下書きで置き換えますか？",
+        downloaded: "回答ファイルを確認し、ダウンロードフォルダーに残すか、エージェントが読めない場合は添付してください。回答完了を伝えたら、このタブは閉じても大丈夫です。",
+        copied: "回答の JSON をコピーしました。",
         clipboardBlocked: "クリップボードが使えません。下のプレビューからコピーしてください。",
         recommended: "推奨",
         statusLabel: "現在の状態",
@@ -682,8 +748,9 @@ header p {
         stepChooseTitle: "2. 只选择要处理的项目",
         stepChoose: "可以使用推荐，也可以选择其他处理方式。",
         stepSubmitTitle: "3. 只提交已选择项目",
-        stepSubmit: "只有已选择项目会进入 response JSON。未选择项目不会处理。",
-        groupApply: "选择本组推荐",
+        stepSubmit: "只提交已选的回答及其备注。未选择的项目保持不变。",
+        groupApply: "仅为未答项选择推荐",
+        clearChoice: "清除选择",
         itemsNoun: "项",
         ledgerSummaryLabel: "台账项目",
         explanationLabel: "帮助理解本项目的说明",
@@ -694,16 +761,27 @@ header p {
         resolvedNoteRequired: "这些项目需要一条简短备注。可使用任意语言: {ids}",
         submitTitle: "提交已选择决定",
         selectedLabel: "项已选择",
-        partialHint: "未选择项目不会进入 response JSON，台账中也保持不变。",
+        partialHint: "未回答的项目保持不变。仅发送已选项目的备注。",
         chooseAny: "请至少选择一项再提交。",
         ready: "可以提交已选择项目。",
         missing: "还没有选择任何项目。",
         submitButton: "提交响应",
         copyButton: "复制 JSON",
         showButton: "查看 JSON",
-        saved: "响应已保存。请告诉 agent 回答已准备好；这个标签页可以关闭。",
-        downloaded: "服务器保存失败，因此已下载 response JSON。请把它留在 Downloads 中，告诉 agent 回答已准备好；这个标签页可以关闭。",
-        copied: "response JSON 已复制。",
+        saved: "回答已保存。告诉助手已答完，即可关闭此标签页。",
+        remember: "在此浏览器中自动保存选择和备注",
+        saveDraft: "保存草稿文件",
+        loadDraft: "打开草稿",
+        forgetDraft: "删除此浏览器中的草稿",
+        draftHint: "包括未选择项的备注和阅读位置。请在共用设备上关闭此功能。",
+        draftSaved: "草稿已保存在此浏览器中。",
+        draftRestored: "已恢复草稿，尚未提交。",
+        draftUnavailable: "无法在浏览器中保存。请在关闭前保存草稿文件。",
+        draftOff: "当前输入仍在。如需稍后继续，请保存草稿文件。",
+        draftInvalid: "此草稿不适用于当前页面，原有输入未变。",
+        replaceDraft: "用草稿替换当前输入吗？",
+        downloaded: "请确认回答文件已下载。将其留在下载文件夹，若助手无法访问，请附上文件。告诉助手已答完，即可关闭此标签页。",
+        copied: "回答文件 已复制。",
         clipboardBlocked: "剪贴板不可用，请从下方预览复制。",
         recommended: "推荐",
         statusLabel: "当前状态",
@@ -728,16 +806,17 @@ header p {
       es: {
         subtitle: "Entiende cada elemento en esta página y elige solo lo que quieres procesar. Lo no seleccionado queda igual.",
         projectLabel: "Proyecto",
-        ledgerLabel: "Ledger",
+        ledgerLabel: "Registro",
         stepReadTitle: "1. Entender el elemento",
-        stepRead: "Lee el punto del ledger, la explicación y por qué importa antes de elegir.",
+        stepRead: "Lee el punto del registro, la explicación y por qué importa antes de elegir.",
         stepChooseTitle: "2. Elegir solo lo que se procesará",
         stepChoose: "Puedes usar la recomendación o elegir otro resultado.",
         stepSubmitTitle: "3. Enviar solo lo elegido",
-        stepSubmit: "Solo los elementos elegidos entran al response JSON. Los demás no se procesan.",
-        groupApply: "Seleccionar recomendaciones del grupo",
+        stepSubmit: "Solo se envían las respuestas elegidas y sus notas. Lo demás no cambia.",
+        groupApply: "Aplicar sugerencias solo a los puntos sin respuesta",
+        clearChoice: "Borrar selección",
         itemsNoun: "elementos",
-        ledgerSummaryLabel: "Elemento del ledger",
+        ledgerSummaryLabel: "Elemento del registro",
         explanationLabel: "Explicación para entender este elemento",
         whyLabel: "Por qué importa ahora",
         decisionQuestionLabel: "Decisión a tomar",
@@ -746,7 +825,7 @@ header p {
         resolvedNoteRequired: "Estos elementos necesitan una nota breve en cualquier idioma antes de enviar: {ids}",
         submitTitle: "Enviar decisiones seleccionadas",
         selectedLabel: "seleccionados",
-        partialHint: "Los elementos no seleccionados no entran al response JSON y quedan igual en el ledger.",
+        partialHint: "Los puntos sin respuesta no cambian. Solo se envían notas de los puntos seleccionados.",
         chooseAny: "Elige al menos un elemento antes de enviar.",
         ready: "Puedes enviar los elementos seleccionados.",
         missing: "Todavía no hay elementos seleccionados.",
@@ -754,27 +833,38 @@ header p {
         copyButton: "Copiar JSON",
         showButton: "Ver JSON",
         saved: "Respuesta guardada. Dile al agente que las respuestas están listas; puedes cerrar esta pestaña.",
-        downloaded: "El guardado en servidor falló, así que se descargó el response JSON. Déjalo en Descargas, dile al agente que las respuestas están listas y puedes cerrar esta pestaña.",
-        copied: "response JSON copiado.",
+        remember: "Guardar opciones y notas en este navegador",
+        saveDraft: "Guardar borrador",
+        loadDraft: "Abrir borrador",
+        forgetDraft: "Borrar el borrador del navegador",
+        draftHint: "Se incluyen las notas sin enviar y la posición de lectura. Desactiva esta opción en equipos compartidos.",
+        draftSaved: "Borrador guardado en este navegador.",
+        draftRestored: "Borrador recuperado. No se ha enviado nada.",
+        draftUnavailable: "El navegador no permite guardar. Guarda un borrador en un archivo antes de cerrar.",
+        draftOff: "Tus datos siguen en pantalla. Guarda el borrador para continuar después.",
+        draftInvalid: "Este borrador no corresponde a este formulario. Tus respuestas siguen intactas.",
+        replaceDraft: "¿Reemplazar lo que has escrito con este borrador?",
+        downloaded: "Comprueba el archivo de respuestas descargado. Déjalo en Descargas o adjúntalo si el agente no tiene acceso. Avísale de que terminaste y cierra esta pestaña.",
+        copied: "Respuestas copiadas.",
         clipboardBlocked: "El portapapeles está bloqueado. Copia desde la vista previa.",
         recommended: "Recomendado",
         statusLabel: "Estado actual",
         awarenessLabel: "Conocimiento",
         riskLabel: "Prioridad",
         recommendLabel: "Manejo recomendado",
-        effectLabel: "Despues de elegir",
+        effectLabel: "Después de elegir",
         categories: {
-          quick_cleanup: "Limpieza rapida",
+          quick_cleanup: "Limpieza rápida",
           safe_accept: "Se puede rastrear si se aprueba",
-          decision_bundle: "Decision agrupada",
-          needs_owner_detail: "Necesita criterio del dueno",
-          needs_external_confirmation: "Necesita confirmacion externa",
-          needs_reexplain: "Necesita explicacion mas clara"
+          decision_bundle: "Decisión agrupada",
+          needs_owner_detail: "Necesita tu opinión",
+          needs_external_confirmation: "Necesita confirmación externa",
+          needs_reexplain: "Necesita explicación más clara"
         },
         statuses: { pending: "Pendiente", accepted: "Aceptado", deferred: "Diferido", rejected: "Rechazado", resolved: "Resuelto" },
         awareness: { unknown_unknown: "Nuevo para ti", unknown_known: "Conocido pero no documentado", deliberate_skip: "Omitido a propósito", unconfirmed: "Sin confirmar", "sin confirmar": "Sin confirmar" },
         risks: { now: "Ahora", next: "Siguiente", later: "Luego", watch: "Observar", low: "Baja", medium: "Media", high: "Alta" },
-        executionKinds: { ledger_only: "Solo ordenar el ledger", cheap_verification: "Verificacion simple antes de ordenar", external_confirmation: "Necesita confirmacion externa u oficial", owner_followup: "Necesita criterio adicional del dueno", implementation_plan: "Necesita plan o implementacion" },
+        executionKinds: { ledger_only: "Solo actualizar el registro", cheap_verification: "Verificación simple antes de ordenar", external_confirmation: "Necesita confirmación externa u oficial", owner_followup: "Necesita tu opinión", implementation_plan: "Necesita plan o implementación" },
         actions: { accept: "Registrar recomendación", defer: "Decidir después", resolved_candidate: "Parece resuelto", reject: "No aplica/rechazar", keep_pending: "Dejar abierto", needs_reexplain: "Pedir explicación clara" }
       }
     };
@@ -815,14 +905,13 @@ header p {
       const optionId = selected.get(item.ledgerId);
       return optionList(item).find(opt => opt.optionId === optionId) || null;
     }
-    function recommendedOptionId(item) {
-      const recommended = optionList(item).find(opt => opt.recommended)
-        || optionList(item).find(opt => opt.action === (item.recommendedAction || "keep_pending"))
-        || optionList(item)[0];
-      return recommended ? recommended.optionId : "";
+    function recommendedOption(item) {
+      const recommended = optionList(item).filter(opt => opt.recommended);
+      return recommended.length === 1 ? recommended[0] : null;
     }
-    function optionEffectKind(item, action) {
-      if (action === "accept") return item.executionKind || "ledger_only";
+    function optionEffectKind(item, option) {
+      const action = option.action;
+      if (action === "accept") return option.executionKind || item.executionKind || "ledger_only";
       if (action === "resolved_candidate") return "cheap_verification";
       if (action === "needs_reexplain") return "owner_followup";
       return "ledger_only";
@@ -901,7 +990,8 @@ header p {
 
     function render() {
       document.documentElement.lang = langKey;
-      document.getElementById("page-title").textContent = data.title || "Blindspot Ledger Triage";
+      document.title = data.title || "Blindspot Ledger Triage";
+      document.getElementById("page-title").textContent = document.title;
       document.getElementById("page-subtitle").textContent = copy.subtitle;
       document.getElementById("project-label").textContent = copy.projectLabel;
       document.getElementById("ledger-label").textContent = copy.ledgerLabel;
@@ -951,8 +1041,9 @@ header p {
         const group = (data.groups || []).find(entry => entry.groupId === btn.dataset.applyGroup);
         if (!group) return;
         for (const item of group.items || []) {
-          const optionId = recommendedOptionId(item);
-          if (optionId) setChoice(item.ledgerId, optionId, true);
+          if (selected.has(item.ledgerId)) continue;
+          const recommendation = recommendedOption(item);
+          if (recommendation) setChoice(item.ledgerId, recommendation.optionId);
         }
         updateProgress();
       });
@@ -963,34 +1054,42 @@ header p {
       const article = document.createElement("article");
       article.className = "item";
       const opts = optionList(item);
+      const recommendation = recommendedOption(item);
       const decisionQuestion = item.decisionQuestion || copy.decisionQuestionLabel;
       article.innerHTML = `
-        <h3>${esc(item.shortTitle || item.ledgerId)}</h3>
+        <h3>${esc(item.displayNumber)}. ${esc(item.shortTitle || item.ledgerId)}</h3>
         <div class="ledger-location">${esc(item.ledgerLocation || item.ledgerId)}</div>
         <div class="badges">
-          <span class="badge">${esc(item.ledgerId)}</span>
           ${item.risk ? `<span class="badge">${esc(copy.riskLabel)}: ${esc(riskLabel(item.risk))}</span>` : ""}
           <span class="badge">${esc(copy.statusLabel)}: ${esc(statusLabel(item.currentStatus))}</span>
           <span class="badge">${esc(copy.awarenessLabel)}: ${esc(awarenessLabel(item.currentAwareness))}</span>
-          <span class="badge recommend">${esc(copy.recommendLabel)}: ${esc(actionLabel(item.recommendedAction || "keep_pending"))}</span>
+          ${recommendation ? `<span class="badge recommend">${esc(copy.recommendLabel)}: ${esc(recommendation.label)}</span>` : ""}
         </div>
         <div class="block ledger"><strong>${esc(copy.ledgerSummaryLabel)}</strong>${esc(item.ledgerSummary || item.shortTitle || "")}</div>
         <div class="block"><strong>${esc(copy.explanationLabel)}</strong>${esc(item.plainExplanation || "")}</div>
         <div class="block why"><strong>${esc(copy.whyLabel)}</strong>${esc(item.whyItMatters || "")}</div>
-        <div class="decision-question">${esc(copy.decisionQuestionLabel)}: ${esc(decisionQuestion)}</div>
-        <div class="options" role="radiogroup" aria-label="${esc(item.ledgerId)} options"></div>
-        <textarea data-note="${esc(item.ledgerId)}" placeholder="${esc(copy.notePlaceholder)}"></textarea>
+        <div class="decision-question">
+          <span>${esc(decisionQuestion)}</span>
+          <button type="button" class="clear-choice" disabled>${esc(copy.clearChoice)}</button>
+        </div>
+        <div class="options" role="radiogroup" aria-label="${esc(item.shortTitle)}: ${esc(decisionQuestion)}"></div>
+        <textarea data-note="${esc(item.ledgerId)}" aria-label="${esc(copy.notePlaceholder)}" placeholder="${esc(copy.notePlaceholder)}"></textarea>
       `;
       const wrap = article.querySelector(".options");
       const textarea = article.querySelector("textarea");
       if (textarea) textarea.addEventListener("input", updateProgress);
+      article.querySelector(".clear-choice").addEventListener("click", () => {
+        setChoice(item.ledgerId, null);
+        updateProgress();
+        wrap.querySelector("input").focus();
+      });
       for (const opt of opts) {
         const action = opt.action;
         const optionId = opt.optionId || action;
         const id = `${item.ledgerId}-${optionId}`;
         const label = opt.label || actionLabel(action);
         const tradeoff = opt.tradeoff || "";
-        const effect = executionKindLabel(optionEffectKind(item, action));
+        const effect = executionKindLabel(optionEffectKind(item, opt));
         const row = document.createElement("label");
         row.className = "option";
         row.dataset.ledgerId = item.ledgerId;
@@ -1002,8 +1101,8 @@ header p {
             <p>${esc(tradeoff)}</p>
           </span>
         `;
-        row.addEventListener("click", () => {
-          setChoice(item.ledgerId, optionId, false);
+        row.querySelector("input").addEventListener("change", () => {
+          setChoice(item.ledgerId, optionId);
           updateProgress();
         });
         wrap.appendChild(row);
@@ -1011,12 +1110,14 @@ header p {
       return article;
     }
 
-    function setChoice(ledgerId, optionId, updateRadio) {
-      selected.set(ledgerId, optionId);
+    function setChoice(ledgerId, optionId) {
+      if (optionId) selected.set(ledgerId, optionId);
+      else selected.delete(ledgerId);
       const item = allItems().find(entry => entry.ledgerId === ledgerId);
       const selectedOptionForItem = item ? optionList(item).find(opt => opt.optionId === optionId) : null;
       const noteEl = item ? noteElement(item) : null;
       if (noteEl) {
+        noteEl.closest(".item").querySelector(".clear-choice").disabled = !optionId;
         const needsNote = optionNeedsNote(item, selectedOptionForItem);
         noteEl.required = Boolean(needsNote);
         noteEl.placeholder = needsNote ? copy.resolvedNotePlaceholder : copy.notePlaceholder;
@@ -1024,12 +1125,8 @@ header p {
       optionElementsFor(ledgerId).forEach(el => {
         const isSelected = el.dataset.optionId === optionId;
         el.classList.toggle("selected", isSelected);
-        if (updateRadio) {
-          const input = el.querySelector("input");
-          if (input) input.checked = isSelected;
-        }
+        el.querySelector("input").checked = isSelected;
       });
-      refreshNoteState();
     }
 
     function buildPayload() {
@@ -1064,6 +1161,7 @@ header p {
     }
 
     function updateProgress() {
+      document.getElementById("response-preview").style.display = "none";
       refreshNoteState();
       const total = allItems().length;
       const done = selected.size;
@@ -1086,26 +1184,179 @@ header p {
       }
     }
 
+    // A draft can contain notes on unanswered rows. It is never a response.
+    const remember = document.getElementById("remember");
+    const draftStatus = document.getElementById("draft-status");
+    const draftKey = "blindspot-triage-draft.v1:" + data.draftRevision;
+    const forgetButton = document.getElementById("forget-draft");
+    const draftInput = document.getElementById("draft-file");
+    const identity = {
+      schema: "blindspot-triage-draft.v1",
+      boardId: data.boardId, ledgerHash: data.ledgerHash, revision: data.draftRevision
+    };
+    // Keep the last item when scrolling back to the file controls. A relative
+    // offset still works when the draft is opened on a narrower display.
+    let position = null;
+    function trackPosition() {
+      for (const article of document.querySelectorAll(".item")) {
+        const box = article.getBoundingClientRect();
+        if (box.top > window.innerHeight / 3) break;
+        if (box.bottom > 0) {
+          position = { id: article.querySelector("textarea").dataset.note,
+                       offset: Math.max(0, -box.top / box.height) };
+          break;
+        }
+      }
+    }
+
+    function draftContent() {
+      trackPosition();
+      return {
+        ...identity, position,
+        rows: allItems().map(item => ({
+          ledgerId: item.ledgerId,
+          optionId: selected.get(item.ledgerId) || null,
+          note: noteElement(item).value
+        }))
+      };
+    }
+
+    function showDraftStatus(message, error = false) {
+      draftStatus.textContent = message;
+      draftStatus.classList.toggle("bad", error);
+    }
+
+    function storageUnavailable() {
+      remember.checked = false;
+      showDraftStatus(copy.draftUnavailable, true);
+    }
+
+    function saveDraft() {
+      if (!remember.checked) return;
+      try {
+        localStorage.setItem(draftKey, JSON.stringify(draftContent()));
+        showDraftStatus(copy.draftSaved);
+      } catch {
+        storageUnavailable();
+      }
+    }
+
+    function forgetDraft() {
+      remember.checked = false;
+      try {
+        localStorage.removeItem(draftKey);
+        forgetButton.hidden = true;
+        showDraftStatus(copy.draftOff);
+      } catch {
+        storageUnavailable();
+      }
+    }
+
+    function restoreDraft(raw, fromFile) {
+      const draft = JSON.parse(raw);
+      const items = allItems();
+      if (!Object.keys(identity).every(key => draft[key] === identity[key]) ||
+          (draft.position !== null && (!items.some(i => i.ledgerId === draft.position?.id) ||
+           !Number.isFinite(draft.position.offset) || draft.position.offset < 0 || draft.position.offset > 1)) ||
+          !Array.isArray(draft.rows) || draft.rows.length !== items.length ||
+          !items.every((item, i) => {
+            const row = draft.rows[i];
+            return row?.ledgerId === item.ledgerId && typeof row.note === "string" &&
+              (row.optionId === null || optionList(item).some(opt => opt.optionId === row.optionId));
+          })) {
+        throw new Error("Invalid draft");
+      }
+      if (fromFile && (selected.size || items.some(item => noteElement(item).value)) &&
+          !window.confirm(copy.replaceDraft)) return;
+      items.forEach((item, i) => {
+        noteElement(item).value = draft.rows[i].note;
+        setChoice(item.ledgerId, draft.rows[i].optionId);
+      });
+      updateProgress();
+      position = draft.position;
+      if (position) {
+        const article = noteElement({ledgerId: position.id}).closest(".item");
+        const box = article.getBoundingClientRect();
+        window.scrollBy(0, box.top + position.offset * box.height);
+      }
+      if (fromFile) saveDraft();
+      if (remember.checked) showDraftStatus(copy.draftRestored);
+    }
+
+    function downloadJson(name, json) {
+      const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function setupDrafts() {
+      document.getElementById("remember-label").textContent = copy.remember;
+      const save = document.getElementById("save-draft");
+      const load = document.getElementById("load-draft");
+      save.textContent = copy.saveDraft;
+      load.textContent = copy.loadDraft;
+      forgetButton.textContent = copy.forgetDraft;
+      forgetButton.onclick = forgetDraft;
+      remember.onchange = () => remember.checked ? saveDraft() : forgetDraft();
+      save.onclick = () => downloadJson(`blindspot-triage-draft-${safeDownloadToken(data.boardId)}.json`,
+                                        JSON.stringify(draftContent()));
+      load.onclick = () => draftInput.click();
+      draftInput.onchange = async () => {
+        const file = draftInput.files[0];
+        if (!file) return;
+        draftInput.value = "";
+        try { restoreDraft(await file.text(), true); }
+        catch { showDraftStatus(copy.draftInvalid, true); }
+      };
+      if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+      remember.checked = true;
+      showDraftStatus(copy.draftHint);
+      let raw;
+      try { raw = localStorage.getItem(draftKey); }
+      catch { storageUnavailable(); }
+      if (raw) {
+        try { restoreDraft(raw, false); }
+        catch { showDraftStatus(copy.draftInvalid, true); }
+      }
+      window.addEventListener("scroll", trackPosition, {passive: true});
+      const groups = document.getElementById("groups");
+      // Save after the choice handler has synchronized the controls.
+      groups.addEventListener("input", event => {
+        if (event.target.matches("textarea")) saveDraft();
+      });
+      groups.addEventListener("change", saveDraft);
+      groups.addEventListener("click", event => {
+        if (event.target.closest(".clear-choice, [data-apply-group]")) saveDraft();
+      });
+      window.addEventListener("pagehide", saveDraft);
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) saveDraft();
+      });
+    }
+
     async function submitResponse() {
       if (!ensureCanBuildPayload()) return;
       const json = JSON.stringify(buildPayload(), null, 2);
       try {
+        if (location.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(location.hostname)) {
+          throw new Error("File handoff");
+        }
         const res = await fetch("/api/triage-response", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: json
         });
-        if (!res.ok) throw new Error("server rejected response");
+        if (!res.ok || !(await res.json()).ok) throw new Error("server rejected response");
+        if (remember.checked) forgetDraft();
         document.getElementById("submit-status").textContent = copy.saved;
         document.getElementById("submit-status").className = "status good";
       } catch {
-        const blob = new Blob([json], { type: "application/json" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `blindspot-triage-response-${safeDownloadToken(data.boardId)}.json`;
-        a.click();
-        URL.revokeObjectURL(url);
+        downloadJson(`blindspot-triage-response-${safeDownloadToken(data.boardId)}.json`, json);
+        // Browsers do not confirm file writes. Keep the draft until the owner clears it.
+        forgetButton.hidden = !remember.checked;
         document.getElementById("submit-status").textContent = copy.downloaded;
         document.getElementById("submit-status").className = "status good";
       }
@@ -1116,6 +1367,7 @@ header p {
       const json = JSON.stringify(buildPayload(), null, 2);
       try {
         await navigator.clipboard.writeText(json);
+        forgetButton.hidden = !remember.checked;
         document.getElementById("submit-status").textContent = copy.copied;
         document.getElementById("submit-status").className = "status good";
       } catch {
@@ -1135,6 +1387,7 @@ header p {
       pre.style.display = pre.style.display === "block" ? "none" : "block";
     });
     render();
+    setupDrafts();
   </script>
 </body>
 </html>

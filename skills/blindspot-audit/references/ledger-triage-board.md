@@ -1,15 +1,14 @@
 # Ledger Triage HTML Decision Board
 
-Read this reference only when `ledger-triage.md` routes a file-writing host to
-the HTML fallback, or when an owner on a choice-capable host explicitly selects
-the one-page board. Do not load it merely because `mode: ledger-triage` is
-active.
+Read only for the optional packaged HTML board in `mode: ledger-triage`.
+Use it when a writable host can deliver the page and collect the answers.
+Other formats do not need this workflow.
 
 ## Contents
 
 - Board boundary
 - Draft and review
-- Create and serve
+- Create and deliver
 - Collect and validate
 - Board input shape
 - Response and application workflow
@@ -26,6 +25,8 @@ outcome and the helper never edits `BLINDSPOT_LEDGER.md`.
   before the response validates.
 - Recommendations are visible suggestions, not pre-approved decisions.
 - Omitted response rows mean "leave unchanged".
+- The response's awareness value echoes existing board metadata for
+  compatibility. It is not an answer. Never copy it back to the ledger.
 - Keep every title, explanation, option, and tradeoff understandable without
   opening the ledger.
 
@@ -46,12 +47,21 @@ items from memory.
 Draft output is a scaffold, not owner-ready text:
 
 - It carries `draftOnly: true` and internal `_draftReview` hashes.
-- Rewrite every generated `plainExplanation`, `whyItMatters`, and group summary.
+- Use the short `_source` snippets (line, evidence, next check where present)
+  to locate the original, not as proof. Only exact status cells suggest
+  carry-over; narrative, examples and next steps are not owner decisions.
+- Keep the original number, title and ID across regrouping. Check
+  `displayNumber` against the interview before delivery: the draft uses
+  ledger order before grouping, not necessarily the original question order.
+  If several runs reuse numbers, use unique board numbers and retain the
+  source run/ID mapping. Do not infer scope from list positions.
+- Rewrite every generated `plainExplanation`, `whyItMatters`, `decisionQuestion`
+  and group summary in the owner's language. Review titles and translate
+  source excerpts. Check who, when, assumptions and the effect of each choice.
 - Review recommendations, options, `executionKind`, and implementation hints.
 - Keep `_draftReview` while editing; it lets `create` detect unchanged generic
   text. Remove `draftOnly` only after review.
-- Existing closure wording may support a `resolved_candidate` recommendation,
-  but owner-supplied proof still needs a note when applicable.
+- Check actual evidence before suggesting closure. Preserve note requirements.
 
 Add `--include-ledger-hygiene` to `draft` when summaries such as Checked And
 Well Covered, Audit Log, version, test count, or latest release may be stale.
@@ -59,44 +69,48 @@ Those become internal `ledger_section` candidates with
 `executionKind: cheap_verification`; verify the current facts before presenting
 them.
 
-## 2. Create And Serve
+## 2. Create And Deliver
 
-Create the board and start its localhost server:
+For a portable page, create once and share the resulting HTML directly when
+the owner can open it and return a response. No server, port or PID is needed:
 
 ```text
-python "<skill>/scripts/ledger_triage_board.py" create --project-root "<project-root>" --ledger "<ledger-path>" --data "<triage-input.json>" --serve --write-url "<url-file>" --write-board-dir "<board-dir-file>"
+python "<skill>/scripts/ledger_triage_board.py" create --project-root "<project-root>" --ledger "<ledger-path>" --data "<triage-input.json>"
 ```
 
-`create --serve` runs in the foreground. Use the host's background-process
-support when the session must continue, then read `--write-url` and
-`--write-board-dir`. Add `--write-pid` only for diagnostics.
+Reopen the same board to resume choices, notes (even on unanswered rows)
+and reading position where browser storage works. For blocked storage or a
+different browser, save and import a **draft** file on that same board. Keep
+drafts private. Do not regenerate the board, treat a draft as an answer,
+or ask the owner to inspect JSON. Only Submit returns selected rows.
 
 `create` rejects an unreviewed draft. For explicit tests or debugging only,
 append `--allow-unreviewed-draft` to the **create** command. Never use that flag
 to skip owner-facing review in a real run.
 
-If the board was created without `--serve`, start it separately:
+For direct saving on a reachable local machine, append `--serve --write-url
+"<url-file>" --write-board-dir "<board-dir-file>"` to create or serve an
+existing board. Use background support for this foreground command and
+read the URL file. The PID is optional, for diagnostics only:
 
 ```text
-python "<skill>/scripts/ledger_triage_board.py" serve --board-dir "<board-dir>" --write-url "<url-file>" --write-board-dir "<board-dir-file>" --write-pid "<pid-file>"
+python "<skill>/scripts/ledger_triage_board.py" serve --board-dir "<board-dir>" --write-url "<url-file>"
 ```
 
 The server binds to localhost and writes `server-state.json`. Cleanup uses its
 board ID, directory, URL, and shutdown token; it never kills an arbitrary PID.
 
-If localhost is impossible, open the self-contained HTML as a static file. The
-browser downloads a response JSON. Do not ask the owner to inspect or rewrite
-that JSON.
-
 ## 3. Collect And Validate
 
-After the owner says the response is ready, validate the server-saved file:
+After submission, validate **once** using the matching path. With a saved
+server response:
 
 ```text
 python "<skill>/scripts/ledger_triage_board.py" validate --board-dir "<board-dir>"
 ```
 
-For a downloaded response, use one explicit path or collect matching files:
+For a static file or download fallback, use a supplied response or collect
+matching responses from an accessible, allowed directory:
 
 ```text
 python "<skill>/scripts/ledger_triage_board.py" validate --board-dir "<board-dir>" --response "<downloaded-response-json>"
@@ -155,6 +169,7 @@ The reviewed JSON passed to `create` follows this shape:
       "items": [
         {
           "ledgerId": "BS-YYYYMMDD-01",
+          "displayNumber": 1,
           "shortTitle": "Release means two different things",
           "ledgerSection": "Findings",
           "ledgerSummary": "One label covers internal activation and public launch.",
@@ -184,8 +199,9 @@ The reviewed JSON passed to `create` follows this shape:
 }
 ```
 
-The helper fills or verifies `projectRoot`, `ledgerPath`, and `ledgerHash` at
-create time.
+The helper binds `projectRoot`, `ledgerPath`, and `ledgerHash` at create
+time. Keep the fresh draft ID or assign a unique `boardId` per interview,
+even if the ledger hasn't changed. Do not reuse the example ID.
 
 Optional internal `itemType` values are `ledger_row` (default) and
 `ledger_section`. Never expose that label to the owner.
@@ -203,7 +219,15 @@ free-form `intentDetail` on each option, not on the item. Allowed statuses are
 `pending`, `accepted`, `deferred`, `rejected`, `resolved`, or empty.
 `keep_pending` and `needs_reexplain` always submit empty status and intent.
 
-Give options sharing one action distinct `optionId` values. The response carries
+Give options sharing one action distinct `optionId` values. If multiple options
+share the recommended action, flag exactly one with `recommended: true`.
+Group recommendations fill blanks only. Clearing a choice also withholds
+that item's note. For `accept` alternatives with different effects, set
+`executionKind` on each option: `ledger_only` for recording and
+`implementation_plan` for explicitly authorized work. Label the actual change
+in the owner's language. Do not imply that approving a note starts work.
+An accept option without an override inherits the item's execution kind.
+The response carries
 `action`, `optionId`, `status`, and `intentDetail`, preventing one accept path
 from being mistaken for another. Older `statusIntent` remains compatibility
 input only.
@@ -223,7 +247,11 @@ The helper validates `blindspot-triage-response.v1`. Only then may the agent
 apply selected decisions. Omitted rows remain unchanged.
 
 1. If any action is `needs_reexplain`, explain those first. Preserve the other
-   choices in the validated response; do not apply or clean up yet.
+   choices in the validated response; do not apply or clean up yet. Combine
+   the owner's follow-up with the saved choices by ID without rewriting the
+   submission. Do not re-ask settled items. Recheck the ledger before applying.
+   Read the full notes, not only console previews. Preserve constraints but
+   never paste private notes into public records.
 2. If all choices are ledger-only maintenance, apply them after required cheap
    verification.
 3. If any choice requires implementation or multi-step work, create or complete
@@ -248,10 +276,9 @@ Action meanings:
 - `keep_pending`: leave open, optionally improving the next check.
 - `needs_reexplain`: keep status unchanged and explain more plainly.
 
-The durable ledger records selected choices, actual changes, verification,
-remaining blockers, and cleanup. Add one `mode: ledger-triage` Audit Log row
-with board ID, applied decision count, temporary-plan lifecycle, and cleanup
-result. Preserve local columns and wording.
+Use the counts in Applying Collected Decisions (`ledger-triage.md`). Validation
+can count submitted, clarification and omitted IDs, not actual edits. Complete
+the log placeholders from the final diff. Include the board ID.
 
 ## Cleanup
 
@@ -264,4 +291,7 @@ python "<skill>/scripts/ledger_triage_board.py" cleanup --board-dir "<board-dir>
 Cleanup shuts down only the matching token-authenticated local server, deletes
 the board, response, suggestions, and temporary plan, and prints an Audit Log
 suggestion. Adapt that suggestion to the ledger's existing schema. The board is
-temporary workflow state, never durable history.
+temporary workflow state, never durable history. The helper cannot clear
+browser storage or exported files. A successful server save clears the local
+draft. After confirming a download, the owner can remove the browser draft
+from the page. Leave their downloads alone.

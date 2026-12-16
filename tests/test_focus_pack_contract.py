@@ -140,16 +140,10 @@ class FocusPackContractTests(unittest.TestCase):
         compact_triage = " ".join(triage.split())
 
         self.assertLess(len(triage.splitlines()), 300)
-        self.assertIn("HTML decision-board fallback only", skill)
-        self.assertIn(
-            "do not load it when a structured choice tool is callable now",
-            compact_skill.lower(),
-        )
-        self.assertIn(
-            "must not load `ledger-triage-board.md` or generate HTML",
-            compact_triage,
-        )
-        self.assertIn("Read `references/ledger-triage-board.md` now", triage)
+        self.assertIn("Only for the packaged triage board", compact_skill)
+        self.assertIn("Only when using the packaged board", compact_triage)
+        self.assertIn("read `references/ledger-triage-board.md`", compact_triage)
+        self.assertNotIn("ledger_triage_board.py", triage)
         for command in (
             "draft",
             "create",
@@ -181,7 +175,7 @@ class FocusPackContractTests(unittest.TestCase):
         )
         self.assertIn("Do not apply the Cowork copy/mirror workaround", hosts)
         self.assertIn("An invocation with no mode arguments uses `normal`", hosts)
-        self.assertIn("do not load the HTML-board reference", compact_hosts)
+        self.assertIn("same turn", compact_hosts)
         self.assertIn("`--write-url`/`--write-board-dir`", hosts)
 
     def test_host_and_owner_response_references_are_progressively_loaded(self):
@@ -196,6 +190,15 @@ class FocusPackContractTests(unittest.TestCase):
         self.assertIn("Load this reference only after an explicit owner reply", owner_guard)
         self.assertLess(len(lifecycle.splitlines()), 450)
         self.assertLess(len(owner_guard.splitlines()), 250)
+
+    def test_first_ledger_does_not_require_a_pre_delta_snapshot(self):
+        lifecycle = LEDGER_LIFECYCLE_PATH.read_text(encoding="utf-8")
+        first = lifecycle.split("## Create The First Ledger")[1].split("## Route The Ledger")[0]
+        self.assertIn('audit_followup_guard.py" validate-initial --ledger', first)
+        self.assertNotIn("--snapshot", first)
+        self.assertNotIn("--discard", first)
+        owner = OWNER_RESPONSE_GUARD_PATH.read_text(encoding="utf-8")
+        self.assertIn("`validate-initial` with no prior snapshot", owner)
 
     def test_pre_interview_guard_is_complete_before_delayed_owner_response_load(self):
         lifecycle = LEDGER_LIFECYCLE_PATH.read_text(encoding="utf-8")
@@ -387,20 +390,26 @@ class FocusPackContractTests(unittest.TestCase):
         self.assertIn("### Owner-Response Completion Gate", security)
         self.assertIn("ledger-only batch section is not a", security)
 
-    def test_no_choice_examples_cover_global_and_partial_owner_replies(self):
+    def test_all_surfaces_share_one_interview_mapping(self):
         report = REPORT_TEMPLATE_PATH.read_text(encoding="utf-8")
         host = HOST_SURFACES_PATH.read_text(encoding="utf-8")
-
-        for example in (
-            "다 몰랐어",
-            "다 알고 있었어",
-            "1번과 3번만 알고 있었어",
-            "다 몰랐고 다음 보안 정리 때 같이 처리",
-        ):
+        workflow = AUDIT_WORKFLOW_PATH.read_text(encoding="utf-8")
+        for example in ("다 몰랐어", "다 알고 있었어", "1번은", "1번만",
+                        "I knew about #1", "I only knew about #1", "3?"):
             self.assertIn(example, report)
-            self.assertIn(example, host)
-        self.assertIn("do not keyword-parse", host)
-        self.assertIn("global awareness and numbered dispositions independently", host)
+        for adapter in (host, workflow):
+            self.assertIn("Post-Interview Mapping", " ".join(adapter.split()))
+        for text in (host, report, workflow, SKILL_PATH.read_text(encoding="utf-8")):
+            compact = " ".join(text.lower().split())
+            self.assertNotRegex(compact, r"omitted numbers (?:->|as) `unknown_unknown`")
+            self.assertNotIn("omitted numbers stay classified as newly surfaced", compact)
+            self.assertNotIn("blindspot-choice-board", compact)
+            self.assertNotIn("visualize", compact)
+        self.assertIn("do not keyword-parse", report.lower())
+        self.assertIn("Never recommend an awareness answer", host)
+        self.assertIn("Leave unanswered", host)
+        self.assertIn("original run", host)
+        self.assertIn("untouched defaults", " ".join(host.lower().split()))
 
     def test_security_secret_closure_and_locator_partial_contract(self):
         security = SECURITY_PACK_PATH.read_text(encoding="utf-8")
@@ -539,13 +548,13 @@ class FocusPackContractTests(unittest.TestCase):
 
         for state in ["`advertised`", "`callable-now`", "`mode-gated`", "`unavailable`"]:
             self.assertIn(state, hosts)
-        self.assertIn("Only `callable-now` makes the current run choice-capable", hosts)
-        self.assertIn("Do not\nmake a speculative tool call", hosts)
+        self.assertIn("Only use a tool if it is `callable-now`", hosts)
+        self.assertIn("Do not make a speculative tool call", " ".join(hosts.split()))
         self.assertIn("callable now", skill)
-        self.assertIn("`callable-now`", triage)
-        self.assertIn("mode-gated", triage)
+        self.assertIn("host-surfaces.md", triage)
+        self.assertIn("request_user_input_async", hosts)
         self.assertIn("at most 4 questions per call", hosts)
-        self.assertIn("never 7 questions in one call", triage)
+        self.assertIn("4 options per question", hosts)
         self.assertIn("such as `send_user_message`", hosts)
         self.assertIn("Use only a message tool actually exposed", hosts)
         self.assertIn("project-level skill installation", hosts)
@@ -555,9 +564,9 @@ class FocusPackContractTests(unittest.TestCase):
         self.assertIn("matching size alone is not enough", hosts)
         self.assertIn("same-sized copy with different content", hosts)
         self.assertIn("requires this copy-both path", hosts)
-        self.assertIn("active-batch\nbudget", triage)
-        self.assertIn("ask\n`now` rows first", triage)
-        self.assertIn("continued-batch note", triage)
+        self.assertIn("`now` rows first", " ".join(triage.split()))
+        self.assertIn("Omitted rows remain unchanged", triage)
+        self.assertIn("individual exceptions", " ".join(triage.split()))
 
     def test_entrypoint_names_helpers_and_two_snapshot_guard(self):
         skill = SKILL_PATH.read_text(encoding="utf-8")

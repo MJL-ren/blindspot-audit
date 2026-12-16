@@ -99,21 +99,25 @@ them so the ledger looks native. Fill:
 - findings table.
 - decision packet, if the host could not ask interactive choices.
 
-IDs should be stable and date-based:
+Use permanent date-based IDs (`BS-YYYYMMDD-01`, `BS-YYYYMMDD-02`). Append,
+never renumber.
+
+For the **first** write, remove template examples, including unused ID rows.
+Keep the real `BA-` ID in the Audit Log even with zero findings. No pre-delta
+snapshot exists. Run this read-only check, then compare the reported IDs
+with the intended rows (references to the same ID are not extra findings):
 
 ```text
-BS-YYYYMMDD-01
-BS-YYYYMMDD-02
+python "<skill>/scripts/audit_followup_guard.py" validate-initial --ledger "<ledger>" --format json
 ```
 
-IDs are permanent; never renumber. New runs append.
+This checks populated template tables, widths and first-column BS/DP IDs,
+not the meaning of links or evidence. No cleanup. A later explicit audit
+reply uses a fresh owner-response snapshot, even on the first run.
 
 ## Route The Ledger
 
-After creating a ledger, make it discoverable if the project already has
-routing surfaces.
-
-Common routing edits:
+After creation, add one small pointer to an existing routing surface:
 
 - Add it to `docs/operations/README.md` under document list.
 - Add it to `docs/INDEX.md` if that index routes active owner docs.
@@ -123,14 +127,7 @@ Common routing edits:
   FORMAT - a CSV catalog gets a CSV row, not a markdown link.
 - Mention it in handoff only when the current next session must act on it.
 
-Do not create broad routing systems just for the ledger. Add one small
-pointer to an existing routing file.
-
-After routing, verify the ledger and routing edit are visible in the
-project's durable change surface. If they are local-only or untracked, flag
-that in the report as a follow-up rather than silently assuming future
-agents will see them.
-
+Do not create a new routing system. Report local-only or untracked paths.
 Before finishing the same first run, classify every created ledger, routing
 edit, and durable batch handoff:
 
@@ -158,6 +155,11 @@ IDs are unique within the ledger and never renumbered. The Audit Log Notes cell
 contains the run ID plus one short result, for example:
 
 `BA-20260711-01; focus/security; completed with limits; details below`
+
+When a question may be answered later, keep the displayed order of IDs with
+the run (for example, `asked: BS-20260711-07, BS-20260711-02`). Reuse the
+existing Notes or Audit Evidence rather than adding columns or a new file.
+Numbers in a late reply refer to this order, never the current table order.
 
 When coverage, verification tier, external research, secret-search scope, or
 provider limits would make that cell long, keep the detail in the same ledger:
@@ -323,7 +325,7 @@ On later runs:
   and decision packets into owner choices. It may recommend status changes
   but must not apply them from agent judgment. Apply only owner-selected
   and validated decisions, preserve the ledger's local status language, and
-  record the board id or structured-choice path in the audit log.
+  record the collection method and any board ID in the audit log.
 - Mark changed status instead of rewriting history. Date/reason the status cell
   only when that decorated form is already the ledger's local style; otherwise
   keep the enum cell exact and put the date/reason in its decision note, next
@@ -352,7 +354,8 @@ Track owner awareness separately from status - it changes the follow-up:
 - `unknown_unknown`: owner did not know -> explain + cheapest first step.
 - `unknown_known`: owner knew but it was written nowhere -> the fix is
   documentation (a checklist/tracking-doc line), not implementation.
-- `unconfirmed`: interview not yet done (non-interactive run).
+- `unconfirmed`: no clear answer about this consequence yet. Do not reset an
+  earlier classification when the owner skips a question or asks for help.
 
 Implementation disposition is separate:
 
@@ -405,9 +408,8 @@ A ledger that only grows becomes another hidden document - the exact
 problem it exists to solve. Target state: the main findings table holds
 only items that still need attention (`pending`, `accepted`, `deferred`).
 
-- Same-session remediation: when a finding is fixed while the session is
-  still open, set it to `resolved` with the date before finishing. The
-  final report and the ledger must not disagree.
+- Mark a same-session fix `resolved` with its date only after verification
+  and owner authorization. A pending owner check is not a resolution.
 - Temporary ledger-triage decision boards are not ledger history. They live
   under `.blindspot-tmp/ledger-triage-*`, are validated before applying
   decisions, and are deleted after the ledger has the final result. Do not

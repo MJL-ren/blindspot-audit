@@ -20,7 +20,7 @@ post-implementation, interview, scoped, or focus audit. Do not use it for
 
 - `normal`: default when no depth or phase is named. Read the ledger, inventory,
   core owner docs, and representative evidence across the applicable project
-  surface, then rank 3-7 findings without automatically loading a focus pack.
+  surface, then rank material findings without automatically loading a focus pack.
 - `quick`: read the ledger, core owner docs, and inventory; return only the
   highest-signal findings. Propose deeper packs/checks instead of silently
   expanding the run.
@@ -134,13 +134,15 @@ Use this ladder:
    without asking. Let the owner correct it later.
 2. If plausible but uncertain, continue under a labeled assumption and fold one
    confirmation into the interview.
-3. If absent and materially important, ask compactly on a callable choice host.
-   On a no-choice host, continue with assumptions and add the optional Context
-   check defined in `host-surfaces.md`.
+3. If still unknown, ask the one question that changes the most decisions.
+   For instance, who actually receives this build: just the owner, the team,
+   or outside users? Do not ask if the files already settle it. If a safe
+   assumption suffices, label it and continue. Do not delay for preferences.
 
-Every question is skippable. Record `skipped (assumption: ...)` and do not ask
-again unless reopened. Generalize personal attributes into relevant strong/weak
-areas. Apply the ledger visibility rule to inferred context.
+Every context question is optional. Record an explicit pass as
+`skipped (assumption: ...)` and do not ask again unless reopened. Silence
+does not confirm or decline an assumption. Generalize personal attributes
+into relevant strong/weak areas and apply the ledger visibility rule.
 
 Do not copy the owner profile into host-local memory, `CLAUDE.md`, `AGENTS.md`,
 or another agent-specific surface. If a host convention needs a note, write a
@@ -237,15 +239,21 @@ claims unverified.
 
 For each candidate, ask:
 
-- Is the consequence plausible for this project?
-- Is it absent from owner tracking docs and the existing ledger?
+- Who could experience the consequence, when, and under what conditions?
+  Separate established facts from assumptions. Try the simplest counterexample:
+  does an existing alternate route, later step or independent goal remove the
+  consequence? Drop a disproved claim; narrow or demote one that depends on
+  an unverified condition. An optional story idea is not a contradiction.
+- Do owner docs or the ledger already cover this specific consequence?
+  Filter known work. If only the topic is tracked, explain the additional
+  impact and link the original item rather than duplicating it.
 - Is it material at this stage?
 - Can it be explained plainly and closed by a cheap next check?
 - Does it fit within the 3-7 cap better than competing candidates?
 
 Each retained finding includes consequence, evidence, uncertainty, cheapest
-check, owner/decision surface, priority, confidence, pre-interview awareness
-`unconfirmed`, and pre-decision disposition `pending`.
+check, owner/decision surface, priority, confidence, awareness and disposition.
+Start only new rows at `unconfirmed` / `pending`. A sparse result is valid.
 
 Priority, confidence, awareness, and disposition are canonical English enums in
 the report. Existing ledgers preserve their own schema through
@@ -253,23 +261,20 @@ the report. Existing ledgers preserve their own schema through
 
 ## 7. Interview The Owner
 
-Present every finding before the question. The owner must understand each item
-without opening another file. Label choices by everyday consequence, not an ID
-or internal shorthand.
+Present every finding before asking. Could the owner tell what might happen
+without opening another file? Ask what they knew about that outcome, not if
+they recognize a term. For instance, knowing a backup has limits is not the
+same as knowing its images may be missing on a different computer.
 
-Use the host adapter:
+Use the format guidance in `host-surfaces.md`. Ask about actual decisions
+only when needed, separately from awareness. Do not ask the owner to verify
+facts already accessible within the audit's permissions. If nothing needs
+an answer, skip the question. For all audit replies use Post-Interview Mapping
+in `report-template.md`; keep unrelated choices and private constraints intact.
 
-- callable-now structured UI: ask one compact classification question and omit
-  the numbered fallback.
-- no callable UI: finish the report, keep awareness `unconfirmed`, and put the
-  exact numbered awareness check from `report-template.md` last.
-
-Interpret awareness and disposition independently. Re-explain unclear items
-before classification. Apply global awareness statements to all referenced
-findings and numbered dispositions only to their named subset. Do not keyword
-parse owner language; encode its meaning into the structured response schema.
-
-After the owner answers, update only the delta and future re-report behavior.
+After the owner answers, reuse the original evidence and question order;
+recheck the affected rows and any premise that changed. Update only the delta
+and future re-report behavior.
 Do not rerun the audit unless the reply changes scope or evidence.
 
 ## 8. Report And Close Out

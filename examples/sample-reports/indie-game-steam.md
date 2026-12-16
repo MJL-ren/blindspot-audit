@@ -88,12 +88,6 @@ Skippable for now:
 - Achievements/trading cards - post-launch platform features. Re-check
   when: first update planning.
 
-Awareness check:
-Reply with the numbers you already knew. Omitted numbers stay classified
-as newly surfaced by this audit.
-Examples: `1, 3` or `I already knew 1 and 3`. If one is unclear, reply
-like `5?` and I will re-explain it more simply.
-
 Decision packet:
 1. Store page timing
    Recommended: register now, draft page at alpha
@@ -103,3 +97,8 @@ Decision packet:
 
 Ledger delta:
 - new: BS-20260706-01..05
+
+Awareness check:
+Which of these outcomes did you already know about? You can say "1 and 3",
+"2 was new to me" or "5?" for a simpler explanation. Replying is optional.
+I'll summarize just the answers you give here and leave the rest open.

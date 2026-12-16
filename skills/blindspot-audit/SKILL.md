@@ -22,12 +22,12 @@ Resolve the mode before loading detailed references:
 
 - `normal`: the default when the owner requests a blindspot audit without a
   depth, phase, or maintenance mode. Read the ledger, inventory, core owner
-  docs, and representative evidence, then rank 3-7 findings.
+  docs, and representative evidence, then rank only material findings.
 - `ledger-triage`: maintain an existing `BLINDSPOT_LEDGER.md`. Read
   `references/ledger-triage.md` first. Do not run a fresh audit and do not edit
   decisions, awareness, status, or archive rows before owner choices.
 - `deep`: inspect representative docs, code, tests, config, operations, and
-  current outside expectations before ranking 3-7 findings.
+  current outside expectations before ranking findings.
 - `quick`: use core docs, inventory, and the ledger; return only the strongest
   signals.
 - `focus: <domain>`: narrow the selected base mode to one domain. When no base
@@ -50,6 +50,10 @@ process, decide, or go through existing ledger items imply `ledger-triage` even
 when the owner does not know that mode name. A plain audit request defaults to
 `normal`. `ledger-triage` never composes with `focus`.
 
+An answer to a previous question continues that interview, not a new audit
+or triage run. Recover the original question and item IDs first. Skip the
+audit Quick Start for follow-ups and ledger maintenance.
+
 When the owner says "the same focus as before" without naming it, follow the
 resolution rule in `references/packs/index.md`; do not guess across multiple
 plausible prior focuses.
@@ -64,18 +68,17 @@ Load only what this run needs:
 - Broad project lenses: `references/lenses.md`.
 - Focus runs: `references/packs/index.md`, then one registered pack.
 - Host capability and interaction behavior: read Shared Core, Capability
-  Detection, the current capability/host adapter, and OS notes from
+  Detection, the selected format/host adapter, and relevant OS notes from
   `references/host-surfaces.md`; skip unrelated host adapters when section
   reads are available.
-- Existing/new ledger location, diff runs, durability, schema adaptation, and
-  pre-interview schema guard: `references/ledger-lifecycle.md`.
-- After an explicit owner reply outside ledger triage: read
-  `references/owner-response-guard.md` before preparing or applying it.
-- Ledger maintenance only: `references/ledger-triage.md`.
-- HTML decision-board fallback only: `references/ledger-triage-board.md`. Do
-  not load it when a structured choice tool is callable now.
-- Finding, interview, decision-packet, and final report shape:
-  `references/report-template.md`.
+- New audit ledger: Create The First Ledger in `references/ledger-lifecycle.md`.
+  Existing audit ledger: Diff Runs and the pre-delta guard in that file.
+- Explicit audit reply: Post-Interview Mapping in `references/report-template.md`;
+  for writes use `references/owner-response-guard.md`, not another audit.
+- Ledger maintenance and its replies: `references/ledger-triage.md`. No audit
+  interview or audit guard. Resume at Applying Collected Decisions.
+- Only for the packaged triage board: `references/ledger-triage-board.md`.
+- Report format and interview examples: `references/report-template.md`.
 
 These references are part of the skill contract, not optional background. A
 host that reads only the first part of this file should still see the mode and
@@ -90,14 +93,13 @@ for personal, project, and plugin skills. Other hosts use the loaded skill path
 they expose. If a host exposes no active path and multiple copies exist, do not
 guess by filename.
 
-Command examples use `python`. If it is unavailable, substitute `py -3` on
-Windows or `python3` on POSIX, and keep that launcher consistent for the run.
+`python` in examples is a placeholder. Resolve the host or project's required
+interpreter first and use that exact path throughout. Only when unrestricted
+use an available Python 3 launcher (`python`, `py -3` on Windows, or `python3`).
 
 - `project_inventory.py`: bounded filesystem map for normal audits.
-- `audit_followup_guard.py`: snapshot, preview, and validation for existing
-  ledger writes outside `ledger-triage`.
-- `ledger_triage_board.py`: temporary HTML decision board for no-choice
-  file-writing hosts in `ledger-triage`.
+- `audit_followup_guard.py`: first-ledger checks, audit snapshots and replies.
+- `ledger_triage_board.py`: optional temporary HTML board for `ledger-triage`.
 - `secret_presence_scan.py`: value-suppressing location scan for
   `focus: security` or an explicit secret-location check.
 - `safe_output.py`: shared output-safety module, not a command. Every executable
@@ -121,8 +123,9 @@ the evidence only supports a candidate.
 ## Core Invariants
 
 1. **Owner tracking docs filter findings.** README, TODO, roadmap, checklist,
-   issue, decision, and ledger items are known work. Do not present them as new.
-2. **Cap the main list at 3-7.** Rank by project consequence and the likelihood
+   issue, decision, and ledger entries covering the same consequence are
+   known work. If only the topic is familiar, isolate the new impact.
+2. **Cap the main list at 3-7, never a quota.** Rank by consequence and the likelihood
    that the owner is genuinely unaware. Put overflow in a short watchlist.
 3. **Absence is only a signal.** A missing artifact becomes a finding only when
    this project has a concrete consequence and a cheap confirmation path.
@@ -130,7 +133,7 @@ the evidence only supports a candidate.
    covered" and "Skippable for now", with a re-check trigger for every skip.
 5. **Explain before classifying awareness.** Use the owner's language and
    everyday consequence before jargon. "I do not understand" means re-explain
-   and keep awareness `unconfirmed`; it does not mean `unknown_unknown`.
+   without changing awareness; it does not mean `unknown_unknown`.
 6. **Separate awareness from disposition.** "I did not know; handle later" is
    `unknown_unknown + deferred`, never an intentional skip. `owner_followup` is
    a next-action route, never a disposition.
@@ -165,20 +168,22 @@ the evidence only supports a candidate.
    project run on a file-writing host, create one in the durable location chosen
    by `references/ledger-lifecycle.md`; scoped runs append to that project
    ledger rather than creating per-file ledgers.
-4. Before editing an existing ledger in a normal/focus audit, create the
+4. Before editing a ledger that existed before this audit, create the
    pre-delta Existing Ledger Write Guard snapshot. Read owner docs first, then
    inspect the strongest evidence surfaces and only the applicable lenses or
    pack.
 5. Run the fresh-eyes external scan only when current outside facts can change
    the result and web access exists. Use official/primary sources for claims;
    community material is a lead until verified.
-6. Filter known work, rank 3-7 findings, write the ledger delta, and run
-   schema-only validation. Delete that pre-delta snapshot with `cleanup
-   --discard` before the owner interview.
-7. Present self-contained findings before asking awareness. Use a structured
-   choice tool only when it is callable now; otherwise use the exact no-choice
-   fallback in `references/host-surfaces.md` and `references/report-template.md`.
-8. After an explicit owner reply, read `references/owner-response-guard.md`.
+6. Filter known work, rank the findings, and include the question order in
+   the authorized ledger delta when needed. **First ledger:** run read-only
+   `validate-initial`; no snapshot or cleanup. **Existing ledger delta:**
+   schema-only validation, then `cleanup --discard` before the interview.
+   Without a write, skip both paths.
+7. Show each consequence, its evidence and the cheapest check before asking
+   what the owner already knew. Skip the interview if there is nothing to ask.
+8. Only for a writable owner-response delta, after an explicit reply read
+   `references/owner-response-guard.md`.
    Create its fresh snapshot, preview the structured response before edits,
    apply only that delta, satisfy required security-batch links, run final
    validation, and clean up temporary files.
@@ -192,6 +197,9 @@ the evidence only supports a candidate.
 
 Use `scripts/audit_followup_guard.py` for every existing-ledger write outside
 `mode: ledger-triage`:
+
+For an audit delta to an existing ledger, start at 1. For a later reply
+or an interview after `validate-initial`, skip 1-2.
 
 1. Before the first edit, create the pre-delta `snapshot` described in
    `references/ledger-lifecycle.md`.
@@ -211,22 +219,15 @@ maps, security-batch scaffolding, final validation, and archive checks live in
 
 ## Host And Consent Policy
 
-Capability is current-state based:
+Choose a format that fits the owner and preserves partial answers: chat,
+a tool callable now, or an accessible temporary page. No add-on is required.
+Read-only or chat-only runs stay in conversation, with no writes or server.
+An unanswered question, a preselection or a closed page authorizes nothing.
 
-- `callable-now` structured choice: ask through it and omit the numbered
-  fallback from the report.
-- advertised but mode-gated, unavailable, or absent choice UI: use the
-  no-choice adapter. Do not make a speculative tool call just to test it.
-- file-writing but no-choice host: normal audits use a numbered awareness
-  fallback; `ledger-triage` may use a temporary self-contained HTML board.
-- read-only/chat-only host: return a portable report or numbered packet and do
-  not claim a ledger was written.
-
-For ledger triage, prefer current callable structured choice, then a temporary
-HTML board on a file-writing host, then a numbered packet. Leave the ledger
-unchanged until choices are collected and validated. Re-explain unclear items
-first; apply simple maintenance directly; use a temporary plan for multi-step
-implementation and delete it after completion.
+For ledger triage, leave the ledger unchanged until choices are collected
+and validated. Explain unclear items first and preserve other answers and
+constraints. Apply only selected maintenance; use a temporary plan for
+authorized multi-step implementation and remove it after completion.
 
 Ask immediately only when proceeding would be destructive, expensive,
 credentialed, externally visible, or materially misleading. Otherwise use the
@@ -243,13 +244,13 @@ Every finding states:
 - canonical report metadata for priority, confidence, awareness, and
   disposition.
 
-Before interview, awareness is `unconfirmed` and disposition is `pending`.
+New findings start at `unconfirmed` / `pending`. Preserve existing values.
 Present findings where the owner can see them before any question. Options must
 be understandable without opening a ledger or knowing internal IDs.
 
-On a no-choice host, finish the audit and put the numbered awareness check as
-the final report element. Interpret global awareness and numbered dispositions
-independently. Re-explain question-mark replies before classifying. After an
+Ask about the concrete consequence, without suggesting an awareness answer.
+Interpret global awareness and numbered dispositions independently. Leave
+unanswered fields unchanged. Re-explain unclear findings first. After an
 owner reply, update only the affected rows, Audit Log owner-response note, and
 future re-report behavior; do not rerun the whole audit unless the reply changes
 scope or evidence.

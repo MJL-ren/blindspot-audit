@@ -2,7 +2,9 @@
 
 Use this reference for `mode: ledger-triage`: a post-audit maintenance mode
 that turns a growing `BLINDSPOT_LEDGER.md` into a small set of owner decisions
-and safe cleanup actions. It is not a new blindspot audit.
+and safe cleanup actions. It is not a new blindspot audit. Do not run the
+audit interview or its snapshot guard. On a reply, go to Applying Collected
+Decisions and, for packaged pages, Collect And Validate in the board guide.
 
 ## Purpose
 
@@ -25,17 +27,12 @@ Do not interpret requests like "clean up the ledger", "organize the ledger",
 mark rows `accepted`, `deferred`, `resolved`, `rejected`, move rows to the
 archive, rewrite awareness values, or close decision-packet items.
 
-The agent may inspect, group, run cheap read-only checks, and recommend an
-action. It must not apply a ledger decision until one of these exists:
-
-- a structured choice-tool answer from the owner.
-- a validated `blindspot-triage-response.json` from the HTML decision board.
-- an explicit owner reply that names the row or option to apply.
-
-If there is no owner response yet, the correct end state is "decision board
-created" or "decision packet waiting", with the ledger unchanged except for
-temporary-board files outside docs. This protects users who want to approve
-every AI-recommended decision, even small cleanup.
+Inspect, group, run cheap read-only checks, and recommend. Apply only
+an explicit owner choice tied to a presented item or a defined bundle.
+A typed answer, a native selection and a validated page submission carry
+the same meaning. Never turn a recommendation, default, omission, dismissal
+or "I submitted" message into a choice. With no decisions, report that
+answers are pending; leave the entire ledger, including the log, unchanged.
 
 ## Mode Boundary
 
@@ -54,7 +51,7 @@ every AI-recommended decision, even small cleanup.
 
 ## Inputs To Read
 
-Read the existing ledger first, including:
+Read the existing ledger once, using sections or bounded excerpts as needed:
 
 - `Project Context`
 - `Audit Log`
@@ -70,7 +67,7 @@ confirmation or next checks.
 
 ## Triage Categories
 
-Use these categories in structured questions or a decision board:
+Use these categories internally when grouping items:
 
 - `quick_cleanup`: already resolved, duplicated, rejected, or stale enough to
   archive after a cheap verification.
@@ -94,9 +91,9 @@ Rows marked `unknown_unknown`, `unconfirmed`, localized equivalents such as
 `미확인`, or anything in the owner's weak domain need a self-contained plain
 explanation. Include:
 
-- what the ledger row actually says in the owner's language.
-- what it means in everyday words.
-- why it matters for this project.
+- who is affected, when, and under which conditions, in the owner's language.
+- what the source establishes versus what the audit assumes.
+- why the difference matters; mention any simple exception that changes it.
 - what the owner can choose.
 - which choice is recommended and why.
 
@@ -116,83 +113,65 @@ unexplained shorthand and imported terms. Prefer "purchase/contact button" over
 description" over "ARIA", and "movement-reduction setting" over
 `prefers-reduced-motion`.
 
-## Host Behavior
+## Ask About Decisions, Not Rows
 
-Use this precedence:
+Use Shared Core and Capability Detection in `host-surfaces.md`. Do not
+ask what the owner already knew. A triage answer is about what to do next.
+Never infer awareness from a status, an option, or a board's copied metadata.
 
-1. a structured choice tool that is `callable-now`.
-2. on a file-writing host with no callable choice tool, the HTML decision board.
-3. a numbered reply for read-only/chat-only hosts or when the owner requested
-   no temporary files.
+1. Read evidence before asking. Check the simplest alternative explanation.
+   If a supposed conflict disappears, correct the premise before asking.
+   Distinguish an optional idea from a required fix. Use a sentence, not
+   another intake form. If audience, scope or a standing decision
+   would change several recommendations, ask about that one fact first
+   only if you cannot check it yourself. Reuse earlier answers.
+2. Bundle only items sharing an outcome. Name affected items in plain
+   language, separate independent actions and allow individual exceptions.
+   Give alternatives when useful, including leaving an item unchanged.
+   In particular, distinguish "record this in the ledger", "let me check"
+   and "change these files now". Neither recording nor deferring starts work.
+3. Fit the format to the decisions. A short reply may be enough. For many
+   choices, offer compact groups, a native questionnaire or a temporary page.
+   For work across turns or notes per item, prefer a resumable page.
+   "Leave unanswered" is not "keep this open" or "defer". Respect the current
+   tool's limits: ask `now` rows first, then decisions that unblock others.
+   List any remaining items briefly with their IDs and plain titles. Never
+   silently drop overflow or make the owner repeat an answer.
+4. Match each answer to the original row ID and offered action, including
+   the exact option if several have the same action. Recheck current rows,
+   especially for a delayed reply. Clarify only stale or ambiguous choices.
+   Treat notes as constraints; if a note contradicts the intended action,
+   hold that action. Do not turn a private note into public documentation.
 
-An `advertised` but `mode-gated` tool is not callable for this run. Treat it the
-same as `unavailable` until the current host mode actually permits the call; do
-not probe it speculatively.
+**Example:** "You can keep the beta date for testers only or publish it
+everywhere. I recommend testers only while the date is tentative. Should I
+record that choice only, or also change the three public pages?" An answer
+to the audience question alone does not authorize changing those pages.
 
-The board is a fallback, not the default on hosts that can ask directly.
-
-### Structured Choice Hosts
-
-Use the host's choice tool only when it is callable in the current mode, before
-editing the ledger. Triage is bundle-first, not row-first. In the tested Claude
-adapter, each call allows at most 4 questions and each question allows 4 options
-plus a built-in "Other". Collapse a 20-row ledger into roughly 4-7 questions
-across one or two calls, never 7 questions in one call. This is the active-batch
-budget, not permission to omit the remaining rows. Other hosts follow their
-current callable schema.
-
-Option labels obey the self-sufficiency rule in `host-surfaces.md`: each option
-says in plain words what the row is and what applying it would do. A bare ledger
-ID or topic shorthand is not an understandable option.
-
-- `quick_cleanup` and `safe_accept`: one multiSelect question each, with one
-  option per row and the recommended set stated clearly.
-- `decision_bundle`: one single-select question per bundle; recommended action
-  first, then 1-2 alternatives.
-- `needs_owner_detail`: one question per row; recommended action plus 1-2
-  alternatives.
-- `needs_external_confirmation`: one multiSelect for the rows that should wait
-  on outside confirmation.
-- `needs_reexplain`: re-explain in chat and leave awareness `unconfirmed`.
-
-Per row, show the recommended action and 1-2 useful alternatives; use Other for
-unusual corrections. When `needs_owner_detail` exceeds the active batch, ask
-`now` rows first, then rows blocking the most other decisions, then `next`, and
-finally `watch`. Keep one question per row inside the selected batch and name
-every deferred row by ID plus plain title in a continued-batch note. Split
-groups across calls rather than dropping overflow. If independent decisions
-still exceed two comfortable rounds, ask whether the owner wants continued
-batches or a one-page board. Do not switch surfaces on your own.
-
-Record the choices and update only selected rows after the owner answers. A
-choice-capable run must not load `ledger-triage-board.md` or generate HTML unless
-the owner selected that fallback.
-
-### No-Choice File-Writing Hosts
-
-Read `references/ledger-triage-board.md` now and follow its complete board,
-response, application, and cleanup contract. This core file intentionally omits
-those mechanics so choice-capable hosts are not pulled toward the fallback.
-
-### Small Or Read-Only Runs
-
-If the host cannot write files, or the owner explicitly asks for no temporary
-HTML files, use a compact numbered reply. Include exact reply examples and keep
-the ledger unchanged until the owner responds.
+Only when using the packaged board, read `references/ledger-triage-board.md`
+and follow its complete lifecycle, including validation before edits. A custom
+page must preserve the same choices, notes, binding and cleanup protections.
+Otherwise collect answers directly. Never require an owner to install a UI
+or translate decisions into JSON.
 
 ## Applying Collected Decisions
 
 Regardless of the collection surface:
 
 1. Apply only explicit owner choices. Omitted rows remain unchanged.
+   In read-only runs propose the delta inline and stop without writing.
 2. If any selected item needs re-explanation, explain those first and preserve
-   the other collected choices without applying them yet.
+   the other collected choices without applying them yet. Keep the submission
+   intact. Link follow-ups by subject and scope to the original displayed
+   number, short title and ID, never by group position or reply numbering
+   alone. Two numbered comments can both clarify one row. Clarify only
+   ambiguity, not settled choices. A factual correction alone changes neither
+   status nor awareness. Recheck the ledger version and affected rows on resume.
 3. Apply simple ledger-only maintenance after any required cheap verification.
 4. For implementation or multi-step work, create a temporary execution plan
-   before touching project files. A board run uses its board directory. A
-   structured-choice run uses a temporary `ledger-triage-*` directory under
-   `<project-root>/.blindspot-tmp/`. Neither location is documentation or commit
-   scope.
+   before touching project files. Use the board directory if present, or
+   a temporary `ledger-triage-*` directory under `<project-root>/.blindspot-tmp/`.
+   Neither location is documentation or commit scope.
 5. Record the owner choices, actual work, verification, unresolved blockers,
    and cleanup result concisely in `BLINDSPOT_LEDGER.md`.
 6. Delete the temporary plan and directory after completion or after recording
@@ -203,7 +182,8 @@ files/areas, ordered steps, stop conditions, verification, intended ledger
 result, and cleanup checklist. Ledger-only choices may appear for context but
 must not receive fake file-edit tasks.
 
-After applying decisions, add one `mode: ledger-triage` Audit Log entry with the
-collection path, number of decisions applied, implementation-plan lifecycle,
-and cleanup result. Preserve the ledger's existing columns, status labels, and
-wording.
+After applying decisions, include one `mode: ledger-triage` Audit Log entry with the
+collection path, submitted, clarification and omitted counts, then count actual
+rows changed (including corrections) and status transitions from the diff.
+These counts overlap. Include plan lifecycle and cleanup. Preserve local columns,
+status labels and wording.

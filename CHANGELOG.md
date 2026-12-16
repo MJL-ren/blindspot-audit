@@ -2,6 +2,44 @@
 
 All notable changes to the blindspot-audit skill and this repository.
 
+## [0.8.0] - 2026-12-16
+
+### Changed
+
+- Ask about specific consequences, not familiarity with a topic. Check project
+  evidence before asking for context, and distinguish awareness from permission
+  to change the project.
+- Use native questions, conversation or an accessible temporary page according
+  to the current task. No companion plug-in is required. The packaged HTML
+  triage board remains optional.
+- Preserve unanswered items, prior decisions and individual exceptions across
+  partial or asynchronous replies. An exhaustive answer applies only to the
+  set actually presented.
+- State the circumstances and separate evidence from assumptions before
+  asking. Check an ordinary counterexample before ranking a concern.
+
+### Fixed
+
+- Check the audit run and compare untouched finding rows and unanswered fields
+  with the owner-response snapshot during final validation.
+- Keep individual choices when applying group recommendations. Allow clearing
+  a choice, distinguish recording from implementation for options with the same
+  action, and preserve full owner constraints in temporary plans.
+- Keep triage from reclassifying awareness. Distinguish submissions from
+  applied decisions and pending from completed cleanup in log suggestions.
+- Base draft decisions on explicit status cells, not words in a narrative.
+  Retain display numbers across grouping and distinguish corrections from
+  status changes. Follow host-specific interpreter rules before examples.
+
+### Added
+
+- English and Korean interview cases, including corrections, partial knowledge,
+  delayed replies and a large-ledger clarification and resumption scenario.
+- Resume the optional HTML board in five languages, with browser autosave,
+  private draft import/export and file-only delivery. Responses still include
+  only selected items. Localhost delivery remains available.
+- Read-only `validate-initial` checks on new ledger tables without a snapshot.
+
 ## [0.7.2] - 2026-07-16
 
 ### Added

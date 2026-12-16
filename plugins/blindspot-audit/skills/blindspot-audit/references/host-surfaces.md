@@ -7,130 +7,112 @@ hosts, desktop apps, CLI tools, API-backed agents, or plain chat.
 
 When the host can read selected sections, load only:
 
-1. Shared Core and Capability Detection.
-2. Structured Choice or No Structured Choice according to current callability.
-3. The named adapter for the current host, when one exists.
-4. OS And Shell Notes, plus the Decision Packet only when that fallback is used.
+1. Shared Core and Capability Detection. Reuse the run's context on a reply.
+2. Only the selected format, the current host's adapter if present, and
+   relevant OS notes. Read the Decision Packet only when needed.
 
-Do not load the Cowork adapter during an ordinary Claude Code CLI run, or the
-Claude Code adapter during Cowork, merely because both are Claude surfaces. If
-the host cannot read sections selectively, reading this whole file is allowed;
-correct behavior takes priority over token savings.
+Do not apply Cowork's sandbox workarounds to an ordinary local CLI.
 
 ## Shared Core
 
-All hosts should do the same core work:
+The audit decides **what to ask**. The host changes only **how to ask**.
+Before asking, show what could happen, the evidence and its limits, and the
+smallest useful check. Give each item a stable display number tied to its ID
+and original run, not its current position in a file. A file link alone is
+not a presentation.
 
-- Define scope, owner profile, and assumptions.
-- Inspect project evidence before ranking findings.
-- Separate observed facts, absences, inferences, and questions.
-- Filter out anything the project's own tracking docs already cover.
-- Run the fresh-eyes external scan when web access exists; disclose when it
-  does not.
-- Convert each blind spot into the cheapest next check.
-- Interview the owner about awareness through a structured tool only when it is
-  callable in the current host mode.
-- When the host cannot present a structured choice UI, finish the audit
-  anyway and include a numbered awareness check the owner can answer later.
-- When running `mode: ledger-triage`, collect decisions through the host's
-  structured choice UI only when it is `callable-now`; otherwise use a
-  temporary HTML decision board before applying ledger changes. Never treat a
-  cleanup request as permission for the agent to choose statuses itself.
-- Keep a durable ledger when the host can write files and the user has not
-  requested read-only/chat-only output.
+- Ask about the specific consequence in the owner's language.
+  Never recommend an awareness answer.
+  For action choices, explain the recommendation, alternatives, cost and
+  what stays unchanged. Allow corrections, partial answers and notes.
+- Sending a question, dismissal, unchecked boxes and untouched defaults
+  are not answers, even on submission. If the first option is preselected,
+  make it a neutral "Leave unanswered" in the owner's language, not a
+  recommendation, deferral or claim of prior knowledge. If the interface
+  cannot distinguish intent, choose another format.
+- On every surface use Post-Interview Mapping in `report-template.md` for
+  audit replies and Applying Collected Decisions in `ledger-triage.md` for
+  maintenance. Do not collect an awareness survey during triage. Preserve
+  individual exceptions and notes. Never ask twice just to change formats.
 
 ## Capability Detection
 
-Classify a structured-choice tool by CURRENT usability, not by whether its
-definition appears somewhere in the host:
+Only use a tool if it is `callable-now` in this turn and mode.
+`advertised` (listed only), `mode-gated` and `unavailable` do not qualify.
+Do not make a speculative tool call to test availability. Record a relevant
+limitation precisely, not as a permanent claim about the host.
 
-- `advertised`: the tool is listed or documented, but current-call permission
-  is not established.
-- `callable-now`: the tool can be invoked in the current host mode and turn.
-- `mode-gated`: the tool exists but is restricted to another mode or workflow.
-- `unavailable`: no structured choice tool exists.
+Respect the owner's preferred format and file restrictions first. Choose
+the simplest usable format below. No host name implies a particular UI and
+no separate plug-in is needed. Keep independent work moving while a reply
+is pending; never proceed on an assumed answer. For short decisions, use
+chat or a callable question. For reflection, individual notes or a likely
+break between turns, prefer a resumable page if it can be delivered and
+returned privately. Do not make the owner try a questionnaire first.
 
-Only `callable-now` makes the current run choice-capable. `advertised`,
-`mode-gated`, and `unavailable` use the no-choice adapter for this run. Do not
-make a speculative tool call merely to test availability; use the host's tool
-metadata and active-mode instructions. Record the precise limitation in the
-Audit Log, for example `structured choice unavailable in current host mode`,
-instead of claiming the host has no structured UI at all.
+### Conversation
 
-## Structured Choice Tool Adapter
+Use a short question for one decision, or a numbered set for several.
+For audits, finish the report with the optional question in the owner's
+language from `report-template.md` (Conversation Interview). For triage,
+group by consequence and give a concrete reply example. Put decisions
+that cannot be made now in a Decision Packet when useful.
 
-Use this adapter only when a structured choice/question tool such as
-`AskUserQuestion`, `question`, or an equivalent UI-native selector is
-`callable-now`. Claude Code and OpenCode commonly fit this category, but their
-current mode still decides.
+### Native Questions
 
-Use the tool sparingly:
+Use available tools such as `AskUserQuestion`, `question` or
+`request_user_input_async` when they help. Use the current schema, not
+another host's limits. A multi-select can collect positive answers to one
+question. If it cannot represent exceptions, notes or partial replies,
+split the group or accept free text. Do not force a second questionnaire.
+Labels must stand alone even if descriptions are collapsed.
 
-1. Ask only questions whose answer changes audit scope, architecture,
-   workflow, or risk - plus the owner-awareness interview (one multi-select
-   question listing the top findings works well) and, on first runs, the
-   Project context intake (one or two compact questions BEFORE evidence
-   gathering; every option set includes a "prefer not to say / just infer
-   it" path, and a skip is recorded as a labeled assumption, never re-asked
-   on later runs).
-2. Offer 2-3 clear options, with the recommended option first.
-   Option labels and descriptions follow the same plain-language rule as
-   findings (SKILL.md Core Invariant 5): a label like "Steam AI disclosure
-   matrix" is unclassifiable for an owner who has never seen the term -
-   label by the everyday consequence ("Steam's AI question - no answer
-   yet") and put the one-line explanation in the option description.
-3. Mind both caps in the callable tool schema: options per question and
-   questions per call. In the tested Claude adapter, `AskUserQuestion` allows
-   at most 4 questions per call and 4 options per question, plus a built-in
-   "Other". With 5-7 findings, never silently drop the overflow - split the
-   interview across questions/calls, or ask about the top 4 and cover the rest
-   with a numbered awareness check in the report. A UI limit must not shrink
-   the audit. Other hosts may expose different caps; obey the current callable
-   schema rather than assuming Claude's numbers.
-4. Record the selected option in the report or ledger.
-5. Continue after the answer; do not ask a series of preference questions
-   that only refine wording.
-6. The numbered awareness check (see the no-choice adapter) is a FALLBACK
-   for runs where this tool is not callable now. If it is callable now, use it for the
-   awareness interview, the context intake, and the single highest-value
-   known-unknown question - and leave the numbered check out of the
-   report entirely. (Field data: a choice-capable run once shipped the
-   numbered fallback instead of asking through the tool; the concrete
-   template below exists so the tool path is never the vaguer option.)
-   Interview order: present the findings in the owner-visible chat
-   channel BEFORE asking - at least one plain-language line per finding.
-   A report saved to a file does not count as "presented": the owner may
-   meet the question before ever seeing the file. On hosts that compress
-   narration between tool calls (Cowork), write that summary as ordinary
-   owner-visible assistant prose immediately before the tool call, following
-   the host adapter's same-turn sequencing, or the question arrives before
-   any introduction the owner can actually see. (Field data: an
-   owner once faced the interview cold and had to open the report file
-   to decode the options.)
-   Interview shape: one multiSelect question - "Which of these did you
-   already know about?" - with one option per finding. Every option must
-   pass the self-sufficiency test: an owner who has NOT read the report
-   can still classify it from the option alone. Label = the finding's
-   everyday-consequence phrase (what can happen, in the owner's words) -
-   never a topic shorthand, internal term, or bare ID ("npx route"
-   fails; "one-line install exists but the README never mentions it"
-   passes). Description = one or two sentences saying what is missing
-   and what happens if it stays missing, at the owner's level (SKILL.md Core
-   Invariant 5). Assume the host may collapse or hide descriptions until
-   interaction (observed on Cowork), so the label must carry the meaning
-   alone; finding numbers may ride along as a cross-reference, never as
-   the label's meaning. "Already in docs", "deliberately skipped", and
-   "wrong" corrections arrive through the built-in Other path. Mind the
-   option cap from rule 3.
+For asynchronous questions, an immediate tool return is not an answer.
+Do not sleep, poll or repeat the report to fill the wait. Finish independent
+work and leave unanswered items open. A tool's mode or question limit does
+not carry over to a different tool, even on the same host.
+Map each later message to the original run and displayed IDs. Re-read the
+affected rows before writing. If the list, decision or evidence changed,
+retain unrelated answers and clarify only conflicts. Do not map by the
+latest report's order or overwrite newer choices.
 
-Good structured-choice output: same findings as the shared core, a decision
-log when interactive choices were used, awareness classifications from the
-interview, ledger updates that preserve IDs and status language.
+### Temporary Page
+
+For many independent choices or helpful side-by-side explanations, the
+agent may present a temporary page when file writes are permitted and the
+owner can actually open it. Respect no-temp requests. Never require a local
+server, download, or installed skill to answer. In read-only or chat-only
+runs, use in-conversation questions only.
+
+- For triage, reuse the packaged resumable HTML when suitable. A static
+  file needs no server if the owner can open it and return the response.
+  A saved draft (including notes on unanswered items) is **not** a submission.
+  Use only the minimum necessary
+  content, local assets and loopback-only serving if needed. Render project
+  and owner text as data, not executable markup. Keep temporary files out of
+  docs and commit scope. Never expose a remote sandbox port to make it work.
+- When collecting answers on a page, bind the submission to this run, the
+  relevant ledger version, displayed IDs and offered options. Validate the
+  binding, reject duplicate or unknown choices, and preserve notes and
+  omissions. A submit message alone is not an answer. Use the packaged
+  board's own validation and cleanup if selected for triage.
+- If reliable collection or cleanup isn't available, use conversation or
+  a native question instead. A display-only page can accompany a chat
+  reply. Retain pending replies through clarification, then stop only the
+  server you started and remove only this run's disposable files.
+
+### Claude Question Limits
+
+In the tested Claude adapter, `AskUserQuestion` allows
+at most 4 questions per call and 4 options per question plus Other.
+Follow the actual limits if different.
+Keep self-contained labels, split overflow without dropping IDs, and follow
+the same-turn sequencing below when using that tool.
 
 ## Claude Code CLI Adapter
 
 Claude Code normally has direct filesystem access to personal, project, and
-plugin skills. Follow the shared structured-choice adapter, with these path and
+plugin skills. Follow the shared format guidance, with these path and
 execution rules:
 
 - Bind `<skill>` to the active entrypoint's resolved `${CLAUDE_SKILL_DIR}`.
@@ -143,42 +125,31 @@ execution rules:
   sandbox rules instead of assuming local access.
 - An invocation with no mode arguments uses `normal`. A named path narrows the
   scope; it does not silently change the depth.
-- Use `AskUserQuestion` whenever it is callable now. Present findings in normal
-  assistant prose and invoke the question immediately afterward in the same
-  turn. In `ledger-triage`, use bundled structured questions and do not load the
-  HTML-board reference.
+- When using `AskUserQuestion`, present the findings in normal assistant
+  prose and invoke it immediately afterward in the same turn. For triage
+  use the grouping rules in `ledger-triage.md`.
 - Shell permission prompts do not authorize combining or skipping lifecycle
   phases. Run each documented snapshot, validation, and cleanup phase with its
   matching flag. Do not add broad permission bypasses merely to reduce prompts.
-- Use the HTML board only when structured choice is unavailable now or the
-  owner explicitly selects the board for a large independent decision set. If
-  serving is needed, use the host's background-process support and the helper's
-  `--write-url`/`--write-board-dir` outputs rather than blocking the session on
-  a foreground server.
+- If serving the packaged board, use the host's background-process support
+  and the helper's `--write-url`/`--write-board-dir` outputs rather than
+  blocking on a foreground server.
 
 ## Cowork (Claude Desktop App) Adapter
 
-Cowork runs the same interactive flow as the structured choice adapter when
-`AskUserQuestion` is callable in the active mode. In
-`mode: ledger-triage`, use `AskUserQuestion` with the batching scheme in
-`references/ledger-triage.md` and strongly prefer it over the HTML board:
-the board fits Cowork poorly because the shell sandbox cannot serve a
-`localhost` the owner's browser can reach, and the owner's Downloads are not
-mounted. If a board is truly unavoidable, present the HTML with the file
-view (`present_files`) so it opens on the owner's machine, then have them
-drop the response JSON into a mounted path and validate it explicitly with
+Prefer `AskUserQuestion` when callable and suitable. Cowork's shell sandbox
+cannot normally serve a localhost the owner's browser can reach. Prefer
+conversation over a broken page. If using the packaged static board, present
+it through an exposed file view and collect the response in a mounted path:
 `validate --board-dir "<board-dir>" --response "<mounted-response-json>"`.
-Do not rely on default Downloads collection in Cowork because Downloads is not
-mounted into its sandbox.
+Do not depend on unmounted Downloads.
 
-One interaction quirk changes how the interview is delivered: narration
-written between tool calls may be summarized away from the owner. If Cowork
-exposes a verbatim owner-message tool such as `send_user_message`, use that
-exposed tool for the finding summary; otherwise use normal owner-visible
-assistant prose. Immediately invoke `AskUserQuestion` after the summary in the
-**same turn**. Do not end the turn, promise to ask next time, or wait for
-another owner message. Use only a message tool actually exposed in the current
-session; do not search for or invent one.
+Narration between calls may be summarized. Before a question, use a verbatim
+owner-message tool such as `send_user_message` if exposed, otherwise normal
+owner-visible assistant prose. When using `AskUserQuestion`, invoke it
+immediately after the summary in the **same turn**. Do not end the turn
+with a promise to ask later. Use only a message tool actually exposed in
+this session; do not search for or invent one.
 
 Two environment quirks change HOW to gather evidence:
 
@@ -248,130 +219,13 @@ Two environment quirks change HOW to gather evidence:
   artifacts on their machine with the project's own build scripts and run
   the verify scripts there, immediately before committing.
 
-## No Structured Choice Tool Adapter
-
-Use this adapter for hosts that can write, inspect, and chat, but do not have a
-UI-native multiple-choice question callable in the current mode. This includes
-many CLI, API, chat-backed, and mode-gated coding surfaces.
-
-Use an assumption-first, two-phase flow:
-
-1. Continue with the safest reversible assumption.
-2. Mark assumptions in the report.
-3. Mark top-finding awareness values `unconfirmed`.
-4. Include a numbered awareness check so the owner can classify findings in
-   one later message without learning the internal taxonomy.
-5. Put unresolved architecture, scope, cost, legal, or destructive choices in
-   a `Decision packet`.
-6. Ask the user directly only when the answer blocks safe progress or a
-   wrong assumption would make the audit misleading.
-7. If web access is unavailable, skip the fresh-eyes scan, say so, and mark
-   time-sensitive claims (regulation, platform policy, pricing) unverified.
-
-Good no-choice output: compact ranked findings, evidence links or file
-paths, `new/changed/confirmed/downgraded/resolved` labels when a ledger
-exists, a short list of exact next checks, the ledger path if one was
-created or updated, and the numbered awareness check as the report's
-FINAL element - reproduced faithfully from
-`references/report-template.md` (report finding numbers, reply examples,
-qualifier forms, the `3?` path, and the one-line motivation), never
-compressed into a passing sentence and never keyed to ledger IDs:
-
-```markdown
-Awareness check:
-Reply with the numbers you already knew. Omitted numbers stay classified as
-newly surfaced by this audit.
-
-Examples:
-- English: `I did not know any`, `I knew all`, or `I already knew 1 and 3`
-- Korean: `다 몰랐어`, `다 알고 있었어`, `1번과 3번만 알고 있었어`, or
-  `다 몰랐고 다음 보안 정리 때 같이 처리`
-
-Optional qualifiers:
-- `2 is already in docs/roadmap.md`
-- `4 was new to me; handle it in the next security batch`
-- `6 is deliberately skipped because this stays offline`
-- `5 is wrong`
-```
-
-Interpret replies generously:
-
-- A global all/none awareness statement applies to every finding.
-- Numbers only, or "I knew/already knew <numbers>" -> `unknown_known`.
-- Omitted numbers -> `unknown_unknown`.
-- Already documented or tracked -> treat it as a known-work filter result:
-  merge with the existing item or reject the duplicate, and do not invent a
-  fourth stored awareness value. Already implemented -> verify the evidence
-  and resolve/reject as appropriate. Preserve the existing awareness value
-  unless the owner separately states whether they knew.
-- Later/batched/postponed -> disposition `deferred`; do not change awareness
-  unless the same reply also says whether the owner knew.
-- Intentionally declined/will not do -> disposition `deliberate_skip` with
-  the stated reason and re-check trigger.
-- Wrong/not true/not applicable -> rejected/resolved with a correction note.
-- Number plus question mark (`3?`, `3번?`, "what is 3") -> the owner did not
-  understand the finding. Re-explain it in plainer terms (SKILL.md Core
-  Invariant 5), keep awareness `unconfirmed`, and classify only after they
-  respond to the plainer version. Do not count "I don't understand it" as
-  "I didn't know about it".
-
-Interpret meaning in the owner's language; do not keyword-parse these example
-phrases. Apply global awareness and numbered dispositions independently. For
-example, "I did not know any; defer 1 and 3" classifies every finding as
-`unknown_unknown` and changes only 1 and 3 to `deferred`.
-
-If the owner replies with classifications, update awareness and disposition
-independently, adapt them to the local ledger schema, add an Audit Log
-owner-response note, and report only the delta. Do not rerun the whole audit
-unless the reply changes scope or evidence.
-
-### Ledger-Triage Decision Boards
-
-In `mode: ledger-triage`, decisions go through the host's native UI in
-precedence order: a `callable-now` structured choice tool first (see
-the Structured Choice Tool Adapter above and the batching scheme in
-`references/ledger-triage.md`); then, on a file-writing host with no choice
-tool callable now, a temporary HTML decision board; then a numbered reply for
-read-only/chat-only hosts. When the board is selected, read
-`references/ledger-triage-board.md` and follow its complete create, serve,
-response, application, and cleanup contract. Do not load that board reference
-on a choice-capable run merely because ledger triage is active. Cowork's
-mounted-response exception is defined in its adapter above.
-
-Use the normal numbered reply fallback only for read-only/chat-only hosts,
-or when the owner explicitly asks not to create temporary HTML files. In
-that fallback, do not edit the ledger until the owner replies with the
-chosen numbers/options.
-
-When project context is missing or stale (no usable `Project Context`
-section in the ledger), append a compact numbered Context check after the
-awareness check, answerable in the same single reply. Keep it optional and
-obviously skippable - some owners do not want to state intent, audience,
-or personal detail, and that choice is respected:
-
-```markdown
-Context check (optional - answer any, skip any, or reply "pass"):
-C1. Public, commercial, or private project? (current assumption: <assumption>)
-C2. Who is it for, and in which regions?
-C3. Any deadline or launch window?
-C4. Anything I should not search for on the web? (default: category-only,
-    no private names)
-```
-
-Unanswered or passed items keep their labeled assumptions and are recorded
-in the ledger's Project Context section as `skipped (assumption: ...)` -
-they are not re-asked on later runs unless the owner reopens them.
-
 ## Chat-Only Or Read-Only Adapter
 
-- Chat-only (no file writes): return a portable report; include the
-  proposed ledger path and its first entries inline so the user can paste
-  them into the project.
-- Read-only by user request: never write, even if the host can. Propose the
-  ledger location and show the routing edit you would have made.
-- Both: fold interview questions into the end of the report and mark
-  awareness `unconfirmed`; use the numbered awareness check instead of a
-  plain open-ended question.
+Return a self-contained report or proposed ledger delta inline. Never write
+files, create a server or claim changes were applied. If context would
+materially change the result, ask one optional question with the current
+assumption before the interview, not a full intake form. Without web access
+state the limit and leave time-sensitive claims unverified.
 
 ## OS And Shell Notes
 
@@ -379,9 +233,10 @@ they are not re-asked on later runs unless the owner reopens them.
   shell commands for discovery: they work identically across OSes and avoid
   quoting pitfalls. Shell commands like `rg` are the fallback, not the
   default.
-- On Windows, `python` may not be on PATH while the `py` launcher is; try
-  `py` if `python` fails. Always quote paths that may contain spaces
-  (AppData paths usually do).
+- Resolve a required host runtime **before** any example command. For example,
+  where Codex requires `load_workspace_dependencies`, use the returned absolute
+  interpreter path, never a bare launcher as fallback. Where unrestricted, use
+  the available Python 3 launcher. Quote paths with spaces.
 - Do not assume `bash` fences imply a POSIX shell; the same command may run
   under PowerShell. Keep commands single-line and quote-safe where possible.
 
