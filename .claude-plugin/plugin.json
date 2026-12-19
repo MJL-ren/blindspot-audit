@@ -1,7 +1,7 @@
 {
   "name": "blindspot-audit",
-  "description": "Project-level blind spot audit: finds unknown unknowns, hidden risks, and missing decisions for any kind of project, and keeps or triages a durable BLINDSPOT_LEDGER.md so repeat work stays focused.",
-  "version": "0.8.0",
+  "description": "Find project blind spots. Audit a project, fill gaps in a requested plan or checklist without updating the ledger, or triage existing ledger entries with owner approval.",
+  "version": "0.9.0",
   "author": {
     "name": "MJL-ren"
   },

@@ -1,5 +1,8 @@
 # Report Template
 
+For `usage: embedded`, use the requested output instead of this template.
+Only a separately requested audit gets its own report.
+
 Use a compact answer-first shape. Write the report in the language the owner
 is using in conversation; keep IDs, status, and awareness values in English.
 The owner's conversation language wins even when every file read during the

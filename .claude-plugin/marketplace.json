@@ -7,7 +7,7 @@
   "plugins": [
     {
       "name": "blindspot-audit",
-      "description": "Find what a project's owner is missing without knowing it: unknown unknowns, hidden risks, missing decisions, stale assumptions - across software, games, creative writing, research, content, and business projects. Keeps and triages a durable BLINDSPOT_LEDGER.md so repeat work stays focused.",
+      "description": "Find overlooked risks and missing decisions across software, games, creative writing, research, content and business projects. Run a standalone audit, incorporate gaps into another deliverable, or triage the project's existing ledger.",
       "author": {
         "name": "MJL-ren"
       },

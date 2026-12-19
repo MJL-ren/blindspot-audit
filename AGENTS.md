@@ -55,13 +55,15 @@ needed for the task:
 
 - `references/archetypes.md`
 - `references/lenses.md`
+- `references/embedded.md` (checks supporting another deliverable)
 - `references/host-surfaces.md`
 - `references/ledger-lifecycle.md`
 - `references/report-template.md`
 
-For first project runs, create or propose a `BLINDSPOT_LEDGER.md` in the
-best durable project docs location. For later runs, read the existing
-ledger first and report the delta.
+For standalone audits, create or propose a project-local `BLINDSPOT_LEDGER.md`
+on the first run; on later runs read it first and report the delta. If the
+owner wants omissions addressed in another deliverable instead, follow the
+embedded path and leave the ledger untouched.
 
 ## If The Skill Itself Changes
 

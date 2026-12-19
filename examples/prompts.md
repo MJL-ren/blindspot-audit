@@ -10,6 +10,14 @@ Wondering what the output should look like? See
 ## English
 
 ```text
+Review what we might have missed before launch and add it to our checklist. Keep the existing checkboxes.
+```
+
+```text
+Use $blindspot-audit with usage: embedded and focus: ux-ui. Include any overlooked recovery paths in the checkout test plan. Return the revised plan here.
+```
+
+```text
 Use $blindspot-audit in deep mode on this project. Find the unknown unknowns, create or update the BLINDSPOT_LEDGER.md, and give me only the highest-signal findings.
 ```
 
@@ -55,6 +63,15 @@ Use $blindspot-audit in planning mode. Context: public, non-commercial indie pro
 ```
 
 ## Korean
+
+```text
+출시 전에 우리가 놓친 일이 있는지 살펴보고 체크리스트에 추가해줘. 기존 체크 표시는 유지해줘.
+```
+
+```text
+$blindspot-audit usage: embedded focus: ux-ui
+결제하다가 막혔을 때 사용자가 다시 진행할 방법도 빠뜨리지 않게 테스트 계획을 보완해줘. 수정안은 여기 대화에 적어줘.
+```
 
 ```text
 $blindspot-audit를 deep 모드로 이 프로젝트에 돌려줘. 내가 아직 못 보고 있는 unknown unknowns를 찾아주고, 필요하면 BLINDSPOT_LEDGER.md를 만들거나 업데이트해줘.

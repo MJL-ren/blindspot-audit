@@ -1,7 +1,7 @@
 {
   "name": "blindspot-audit",
-  "version": "0.8.0",
-  "description": "Find project unknown unknowns, hidden risks, stale assumptions, and missing decisions with a durable, triageable BLINDSPOT_LEDGER.md.",
+  "version": "0.9.0",
+  "description": "Audit a project, fill gaps in a requested plan or checklist, or triage an existing BLINDSPOT_LEDGER.md with owner approval.",
   "author": {
     "name": "MJL-ren",
     "url": "https://github.com/MJL-ren"
@@ -20,7 +20,7 @@
   "interface": {
     "displayName": "Blindspot Audit",
     "shortDescription": "Find hidden project gaps and keep repeat audits focused",
-    "longDescription": "Use Blindspot Audit to scan software, creative, research, content, and business projects for unknown unknowns: hidden risks, stale assumptions, missing decisions, and unasked questions. It creates, updates, and triages BLINDSPOT_LEDGER.md so later audits compare against prior findings and ledger cleanup can collect owner decisions without re-running a full audit.",
+    "longDescription": "Find overlooked risks and missing decisions. Standalone audits use a project ledger to keep repeat reviews focused. When the goal is a plan, checklist or other deliverable, the skill folds relevant gaps into that work without writing a ledger or starting an audit interview. Ledger triage collects owner decisions without a fresh audit.",
     "developerName": "MJL-ren",
     "category": "Productivity",
     "capabilities": [
@@ -33,7 +33,7 @@
     "termsOfServiceURL": "https://github.com/MJL-ren/blindspot-audit/blob/main/LICENSE",
     "defaultPrompt": [
       "Run a deep blindspot audit on this project.",
-      "Find unknown unknowns before implementation.",
+      "Create a launch checklist that includes anything we may have overlooked.",
       "Update BLINDSPOT_LEDGER.md with new gaps.",
       "Run mode: ledger-triage on the existing ledger."
     ],

@@ -63,7 +63,7 @@ $openAiText = [System.IO.File]::ReadAllText($openAiPath)
 $replacements = @{
     '(?m)^  display_name:.*$' = '  display_name: "Blindspot Audit - Testing"'
     '(?m)^  short_description:.*$' = '  short_description: "Pre-release copy for explicit project audit testing."'
-    '(?m)^  default_prompt:.*$' = '  default_prompt: "Use $blindspot-audit-testing to run the requested testing audit on this project."'
+    '(?m)^  default_prompt:.*$' = '  default_prompt: "Use $blindspot-audit-testing to check for gaps in the requested work."'
 }
 foreach ($entry in $replacements.GetEnumerator()) {
     $pattern = [regex]::new($entry.Key)

@@ -4,6 +4,10 @@ Use this reference for every normal, quick, deep, planning,
 post-implementation, interview, scoped, or focus audit. Do not use it for
 `mode: ledger-triage`; that mode reads `ledger-triage.md` instead.
 
+For `usage: embedded`, take the relevant evidence steps and safety limits
+only. `embedded.md` replaces standalone intake, persistence, interview and
+reporting. Never treat an embedded run as a recorded audit or diff run.
+
 ## Contents
 
 - Modes and scope
@@ -18,10 +22,10 @@ post-implementation, interview, scoped, or focus audit. Do not use it for
 
 ## Modes And Scope
 
-- `normal`: default when no depth or phase is named. Read the ledger, inventory,
+- `normal`: default when no depth or phase is named. Read any ledger, inventory,
   core owner docs, and representative evidence across the applicable project
   surface, then rank material findings without automatically loading a focus pack.
-- `quick`: read the ledger, core owner docs, and inventory; return only the
+- `quick`: read any ledger, core owner docs, and inventory; return only the
   highest-signal findings. Propose deeper packs/checks instead of silently
   expanding the run.
 - `deep`: inspect representative code/content paths, tests, configs, operations,
@@ -38,25 +42,26 @@ post-implementation, interview, scoped, or focus audit. Do not use it for
   when no base mode is named. Read the pack registry and load exactly one
   registered pack.
 
-Default scope is the whole project. `scoped` is a boundary modifier rather than
-a separate depth mode. When the owner names one document, feature,
-module, or subfolder, use a scoped audit:
+Default standalone scope is the whole project. `scoped` is a boundary modifier.
+Narrow the search when the owner identifies the **subject** as one document,
+feature, module or subfolder. A file named only as the destination does not
+limit the evidence to that file.
 
 - Read that target and its direct references instead of forcing a full-tree
   inventory.
-- Read the project ledger and append scoped delta rows to it. Do not create a
-  per-document ledger. If no project ledger exists, propose rows inline.
+- Standalone only: append scoped delta rows to the project ledger. Do not
+  create a per-document ledger. If none exists, propose rows inline.
 - Use target-owned tracking docs plus the project ledger as the known-work
   filter.
 - Run external research only for questions the target raises.
 - Keep the same 3-7 cap, ranked by consequences for the target's next action.
 
-A focus run covers that domain across the whole project. A domain plus a named
-file/module is partial pack coverage. Record the uninspected applicable surface
-and do not clear project-wide pack debt.
+A standalone focus run covers that domain across the whole project. A domain
+limited to an inspection target is partial pack coverage. Record the uninspected
+applicable surface and do not clear project-wide pack debt.
 
-State the actual scope in the report and Audit Log. A later whole-project run
-must be able to tell what this run did not inspect.
+For standalone runs, state the actual scope in the report and Audit Log.
+Otherwise preserve any material limits in the requested output.
 
 ### Same-Focus Resolution
 
@@ -70,7 +75,7 @@ An explicit registered Focus ID always wins. If the owner says "same focus",
    disambiguation question through the current host adapter.
 4. If no durable focus record exists, do not infer from another project or host
    memory; ask or state that no prior focus can be resolved.
-5. Record the reused canonical scope as `focus/<id>` in the new run.
+5. Record the reused canonical scope as `focus/<id>` only in a standalone run.
 
 ## Inventory And Search Hygiene
 
@@ -119,7 +124,7 @@ cluster.
 
 ### Project Context Intake
 
-Collect context once and store it only in the ledger's `Project Context`:
+Standalone only. Collect context once and store it in the ledger's `Project Context`:
 
 - public/private/commercial intent.
 - target users and regions.
@@ -187,15 +192,16 @@ packs automatically; pack detail can crowd out larger cross-domain findings.
 
 Load one registered pack when:
 
-1. the owner explicitly requests `focus: <registered-id>`, or
+1. the owner requests `focus: <registered-id>` or clearly asks to check that
+   domain in their own language (a passing mention is not a request), or
 2. the mode is `deep`, the owner is weak in a matching substantial domain, and
    one owner-inverse pack is the highest-value inline descent.
 
 If the requested domain has no pack, use ordinary lenses, disclose
 `no registered pack loaded`, and do not mark pack coverage complete.
 
-When a substantial weak-owner domain was only skimmed, emit one meta-finding
-rather than pretending the skim was depth. Name the surface and prescribe the
+In a standalone audit, when a substantial weak-owner domain was only skimmed,
+emit one meta-finding. Name the surface and prescribe the
 registered focus run or a bounded specialist check. Record applicable un-run
 packs as coverage debt through `ledger-lifecycle.md`.
 
@@ -245,13 +251,16 @@ For each candidate, ask:
   consequence? Drop a disproved claim; narrow or demote one that depends on
   an unverified condition. An optional story idea is not a contradiction.
 - Do owner docs or the ledger already cover this specific consequence?
-  Filter known work. If only the topic is tracked, explain the additional
-  impact and link the original item rather than duplicating it.
+  Filter known work from **new findings**, not from a deliverable that
+  needs it. If only the topic is tracked, explain the additional impact.
 - Is it material at this stage?
 - Can it be explained plainly and closed by a cheap next check?
 - Does it fit within the 3-7 cap better than competing candidates?
 
-Each retained finding includes consequence, evidence, uncertainty, cheapest
+For `usage: embedded`, return to Integrate By Consequence in `embedded.md`
+here. Keep Execution Guardrails below; skip report fields and steps 7-8.
+
+Each standalone finding includes consequence, evidence, uncertainty, cheapest
 check, owner/decision surface, priority, confidence, awareness and disposition.
 Start only new rows at `unconfirmed` / `pending`. A sparse result is valid.
 
@@ -319,5 +328,5 @@ or move it. A first run is not complete while durability is silently unknown.
   them unverified.
 - Investigate contradictions before reporting. A disagreement may expose the
   real blind spot or a defect in the audit helper.
-- Keep durable artifacts discoverable through existing routing surfaces, but do
+- Keep standalone audit artifacts discoverable through existing routing surfaces, but do
   not invent a documentation system solely for this audit.

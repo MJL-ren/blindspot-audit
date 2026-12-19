@@ -32,6 +32,8 @@ Run a blindspot audit on this project. What am I missing that I don't even know 
 
 ## 它会做什么
 
+下文介绍的是独立审计的流程。如果想在其他工作中查漏补缺，直接说明你需要的成果即可。
+
 ![四类未知框架](./docs/assets/readme/en/four-unknowns.png)
 
 - 先对项目进行画像：项目类型、阶段、负责人的专业领域、是兴趣项目还是商业项目。它会优先读取项目自己的
@@ -98,6 +100,16 @@ Run a blindspot audit on this project. What am I missing that I don't even know 
 如何判断它在起作用：复查报告的是增量，而不是同一份清单再来一遍；每个发现
 都有具体后果和最便宜的下一步检查，而不是泛泛的最佳实践；每个版本都用真实
 项目运行打分 — 见 [evals/RUNS.md](./evals/RUNS.md)。
+
+## 在其他工作中查漏补缺
+
+无需专门的命令。技能会根据你想要的结果选择检查方式。
+
+- “审计这份发布清单，看看有什么遗漏。” → 你会收到审计报告（`usage: standalone`）。
+- “看看发布前还漏了什么，补到清单里。” → 直接补充清单，不另写报告，也不询问你是否事先知情（`usage: embedded`）。
+
+后一种方式会纳入相关的未完成事项，避免重复，不会新建或修改台账。只有读取权限时，会给出可直接插入的文字。
+明确指定的 `usage` 优先，也可与 `mode: deep` 或 `focus: ux-ui` 一起使用。
 
 ## Focus: UX/UI
 
@@ -396,8 +408,7 @@ python3 scripts/verify-codex-plugin.py
 - Codex、Claude Code、Cowork 和 OpenCode：根据当前环境选择提问方式，无需额外插件。发出问题不等于已收到答复。
 - 纯聊天环境：可用编号或自然语言回答，也可以只回答一项。
 - 没有 Web 访问的宿主：跳过 fresh-eyes 扫描，并明确说明跳过原因，而不是假装知道最新法规或平台变化。
-- 可写文件的宿主：默认创建或更新 `BLINDSPOT_LEDGER.md`。
-- 只读宿主：返回可复制的报告和建议的台账条目。
+- 独立审计：有写入权限时默认创建或更新 `BLINDSPOT_LEDGER.md`；只有读取权限时，在报告中给出台账条目建议。
 
 ## 参与贡献
 

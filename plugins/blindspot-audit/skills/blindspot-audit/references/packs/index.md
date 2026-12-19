@@ -2,9 +2,13 @@
 
 Read this file before loading any domain focus pack. It is the canonical
 registry of implemented packs and the shared contract for adding another one.
-A focus pack adds depth to the normal blindspot workflow; it does not replace
-the four-unknowns frame, evidence rules, findings cap, owner interview, or
-ledger behavior in `SKILL.md`.
+A focus pack adds depth; it never changes usage or write permissions.
+
+For `usage: embedded`, keep applicability, evidence, safety, verification
+limits and one pack per pass. Use the finding gate for new gaps; a known
+open item may still belong in the deliverable. Follow `references/embedded.md`
+instead of pack instructions to interview, report, log, hand off or update
+coverage. A check for a deliverable neither creates nor clears coverage debt.
 
 When the owner names a focus without a base mode, use `normal`. An explicit
 `quick`, `deep`, planning, post-implementation, or scoped boundary remains the
@@ -21,7 +25,7 @@ base behavior while the pack narrows the domain.
 
 ## Runtime Routing
 
-1. Resolve the audit mode first. `ledger-triage` never loads a focus pack.
+1. Resolve usage and mode first. `ledger-triage` never loads a focus pack.
 2. Normalize the requested domain to a registered Focus ID. An explicit Focus
    ID wins. Aliases help interpret natural language but never change the
    canonical ID or scope label; when aliases overlap across packs, use the
@@ -31,10 +35,10 @@ base behavior while the pack narrows the domain.
    not combine packs into a broad checklist; use the highest-value
    owner-inverse domain and leave the rest as coverage debt or later focus runs.
 4. If the owner explicitly requests multiple registered focuses, treat them as
-   separate focused passes in the stated order, with a separate scope, findings
-   cap, and Audit Log run/evidence record for each. Do not merge their probe sets or imply that
-   one completed the other's coverage. Filter each later pass against findings
-   already produced so neighboring packs do not create duplicate ledger rows.
+   separate focused passes in the stated order, with a separate scope and
+   findings cap for each. Do not merge their probe sets or imply that one
+   completed the other's coverage. Deduplicate overlapping results. Only
+   standalone runs get separate Audit Log run/evidence records.
 5. A focus may be narrowed to a file, module, or feature when the owner says so.
    Record that as partial pack coverage; it does not clear project-wide debt for
    the rest of the applicable surface.
@@ -43,8 +47,8 @@ base behavior while the pack narrows the domain.
    The base mode still controls inspection depth and interaction style.
 7. If the requested domain is not registered, do not invent a pack or pretend
    a nearby pack covers it. Run a generic domain-scoped pass with the ordinary
-   lenses when useful, disclose `no registered pack loaded` in the scope and
-   Audit Log/Audit Evidence, and do not mark any pack as completed.
+   lenses when useful. Disclose the limit; note `no registered pack loaded`
+   in standalone Audit Log/Audit Evidence. Do not mark a pack completed.
 8. Weak-domain escalation may prescribe or inline-load only a registered pack.
    For an unregistered specialist domain, prescribe a bounded specialist check
    instead of a nonexistent `focus` pack.
@@ -131,6 +135,8 @@ The normal 3-7 findings cap applies across the whole focused run, not per probe
 set. A pack is a search instrument, not a checklist scorecard.
 
 ## Coverage Notes
+
+Standalone only.
 
 Use the pack's applicability section before creating coverage debt. A registered
 pack becomes standing debt only when the project has a substantial matching

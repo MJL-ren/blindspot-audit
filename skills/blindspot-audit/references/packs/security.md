@@ -12,6 +12,11 @@ Contents: [Activation](#activation-and-applicability) |
 
 ## Activation And Applicability
 
+For `usage: embedded`, retain defensive limits and verification tiers. Use
+relevant evidence and merge rules, then return to `references/embedded.md`.
+Skip the Owner-Response Completion Gate, interview, audit records, coverage
+claims and batch handoffs. A suggested check is not a verified control.
+
 Use this pack when the project has at least one material security boundary:
 untrusted input, network exposure, user or machine identities, private data,
 credentials, paid or destructive actions, executable releases, privileged
@@ -38,7 +43,7 @@ Neighboring domains keep their own ownership:
 
 ### Owner-Response Completion Gate
 
-After the awareness interview, load `references/owner-response-guard.md` and
+For standalone audit replies only, load `references/owner-response-guard.md` and
 use the Existing Ledger Write Guard in `SKILL.md` before applying the response.
 Use grouped owner-response v2 when several findings share one batch decision,
 and require final validation to show their actual applied ledger mappings. If
@@ -75,7 +80,7 @@ secret-value redaction remains an additional secret-locator responsibility.
 The pack does not certify compliance or promise that a project is secure. A
 deliberate, bounded trust decision can be a complete answer. Findings still
 pass the four-unknowns frame, owner-doc filter, evidence rule, stage fit, 3-7
-cap, and awareness interview. Explain unfamiliar security terms through the
+cap, and (standalone only) awareness interview. Explain unfamiliar security terms through the
 everyday consequence before naming the term.
 
 ### Verification Tiers
@@ -520,8 +525,8 @@ For `focus: security`, run the external scan in this order:
    incident, bypass, or exploitation lead.
 4. Promote a community lead only after official/upstream or project evidence
    confirms it; otherwise label it unverified watchlist material or drop it.
-5. Record a zero-signal official scan in the Audit Log so later runs know it
-   happened; do not fill the report with unrelated general security news.
+5. In standalone audits, record a zero-signal official scan in the Audit Log
+   so later runs know it happened. Omit unrelated general security news.
 
 ## Cheapest Next Checks
 
@@ -580,7 +585,7 @@ side-effectful, networked, credentialed, or expensive checks uninvited.
 
 ## Reporting And Coverage
 
-Use `scope: focus/security`. Lead with 3-7 root boundary or missing-decision
+In standalone reports use `scope: focus/security`. Lead with 3-7 root boundary or missing-decision
 findings, not every suspicious line. Cluster related symptoms for presentation,
 but merge them only under the rule below. For each finding, distinguish what is
 directly observed, what is a candidate interpretation, what needs
@@ -603,7 +608,8 @@ the vulnerable implementation, remediation decision/owner, and closing-test
 family. Keep a per-copy update-or-retire disposition and verification result
 even inside a merged root finding.
 
-When there are 5-7 findings, put this three-line snapshot before the details:
+Embedded checks stop here and return to the requested deliverable.
+For standalone runs with 5-7 findings, put this three-line snapshot before the details:
 
 - `now: <N> - <largest immediate consequence in one sentence>`
 - `next: <N> - <gate to close before the next exposure/stage>`

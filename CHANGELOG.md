@@ -2,6 +2,20 @@
 
 All notable changes to the blindspot-audit skill and this repository.
 
+## [0.9.0] - 2026-12-19
+
+### Added
+
+- Find omissions while preparing a checklist, plan, outline or other requested
+  work. The skill infers the intended output in the owner's language unless
+  explicitly given `usage: embedded` or `usage: standalone`.
+- Embedded checks reuse relevant unresolved work without presenting it as new.
+  They preserve the destination's format and existing decisions, leave the
+  ledger untouched, and skip the separate report and awareness interview.
+- Use the same inspection modes, evidence standards and focus packs for
+  either usage. Only standalone audits record coverage. Ledger triage still
+  requires owner choices and never starts a new audit.
+
 ## [0.8.0] - 2026-12-16
 
 ### Changed

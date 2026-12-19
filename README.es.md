@@ -35,6 +35,9 @@ dejar que tu agente lo haga — están en [Instalación](#instalación).
 
 ## Qué hace
 
+Los pasos siguientes describen una auditoría independiente. Si quieres
+completar otro trabajo, pide directamente el resultado que necesitas.
+
 ![Marco de los cuatro tipos de desconocimiento](./docs/assets/readme/en/four-unknowns.png)
 
 - Perfila el proyecto: tipo, etapa, experiencia de la persona dueña, si es hobby o comercial. Primero lee los documentos que el
@@ -111,6 +114,18 @@ Cómo saber que funciona: una repetición reporta deltas, no la misma lista
 dos veces; cada hallazgo trae una consecuencia concreta y la comprobación
 más barata, nunca una buena práctica genérica; y cada versión se califica
 con ejecuciones reales — ver [evals/RUNS.md](./evals/RUNS.md).
+
+## Detectar omisiones mientras trabajas
+
+No hace falta un comando especial. La revisión se adapta al resultado que pides:
+
+- «Audita la lista de lanzamiento para detectar omisiones». Recibes un informe (`usage: standalone`).
+- «Busca qué falta antes del lanzamiento y añádelo a la lista». Se completa la lista
+  sin informe aparte ni entrevista (`usage: embedded`).
+
+En el segundo caso se recuperan las tareas pendientes pertinentes sin duplicarlas ni crear
+o modificar el registro. Si solo hay acceso de lectura, recibes texto listo para insertar.
+Si especificas `usage`, se respeta tu elección. Puedes combinarla con `mode: deep` o `focus: ux-ui`.
 
 ## Focus: UX/UI
 
@@ -427,8 +442,8 @@ python3 scripts/verify-codex-plugin.py
   No hace falta otro complemento. Enviar una pregunta no equivale a recibir una respuesta.
 - Solo chat: puedes responder por número o con tus palabras, incluso a un solo punto.
 - Host sin acceso web: omite el escaneo de mirada fresca y lo dice claramente, en vez de afirmar conocimiento viejo sobre regulación o plataformas.
-- Host con escritura de archivos: crea o actualiza `BLINDSPOT_LEDGER.md` por defecto.
-- Host de solo lectura: devuelve un reporte portable con entradas propuestas para el ledger.
+- En una auditoría independiente se crea o actualiza `BLINDSPOT_LEDGER.md` por defecto.
+  Con acceso de solo lectura se proponen entradas para el registro en el informe.
 
 ## Contribuir
 

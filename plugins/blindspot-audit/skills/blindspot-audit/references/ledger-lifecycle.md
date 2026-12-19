@@ -1,5 +1,8 @@
 # Ledger Lifecycle
 
+For `usage: embedded`, consult existing tracking as read-only evidence,
+then return to `embedded.md` without running this lifecycle.
+
 Use this reference when a blindspot audit needs durable project memory. The
 ledger is the permanent fix for the self-selecting-context problem: once a
 blind spot is written into the project, it can never be an unknown unknown

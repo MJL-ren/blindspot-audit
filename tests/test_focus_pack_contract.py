@@ -13,6 +13,7 @@ PACKS_ROOT = SKILL_ROOT / "references" / "packs"
 REGISTRY_PATH = PACKS_ROOT / "index.md"
 SKILL_PATH = SKILL_ROOT / "SKILL.md"
 AUDIT_WORKFLOW_PATH = SKILL_ROOT / "references" / "audit-workflow.md"
+EMBEDDED_PATH = SKILL_ROOT / "references" / "embedded.md"
 SECURITY_PACK_PATH = PACKS_ROOT / "security.md"
 SECURITY_FIXTURE = REPO_ROOT / "evals" / "fixtures" / "security-boundary-gap"
 SECURITY_EXPECTED_PATH = SECURITY_FIXTURE / "EXPECTED.md"
@@ -116,6 +117,46 @@ class FocusPackContractTests(unittest.TestCase):
         self.assertIn("`references/owner-response-guard.md`", first_hundred_lines)
         self.assertIn("## Existing Ledger Write Guard", skill)
         self.assertIn("audit_followup_guard.py", skill)
+
+    def test_embedded_route_is_reachable_without_a_ledger_workflow(self):
+        skill = SKILL_PATH.read_text(encoding="utf-8")
+        router = skill.split("## Mode Router", 1)[1].split("## Reference Router", 1)[0]
+        self.assertEqual({"standalone", "embedded"}, set(re.findall(r"`usage: ([a-z]+)`", router)))
+        self.assertIn("references/embedded.md", "\n".join(skill.splitlines()[:100]))
+
+        guide = EMBEDDED_PATH.read_text(encoding="utf-8")
+        refs = set(re.findall(r"`([\w/-]+\.md)`", guide))
+        self.assertTrue({"audit-workflow.md", "packs/index.md"}.issubset(refs))
+        for ref in refs:
+            self.assertTrue((EMBEDDED_PATH.parent / ref).is_file(), ref)
+        self.assertTrue(refs.isdisjoint({
+            "ledger-triage.md", "ledger-triage-board.md", "ledger-lifecycle.md",
+            "owner-response-guard.md", "report-template.md",
+        }))
+        self.assertNotRegex(guide, r"(audit_followup_guard|ledger_triage_board)\.py")
+        self.assertEqual(
+            {"already_covered", "known_open", "new_gap", "needs_decision", "not_applicable"},
+            set(re.findall(r"^\| `([a-z_]+)` \|", guide, re.MULTILINE)),
+        )
+
+    def test_shared_workflow_and_packs_route_embedded_checks_before_followup(self):
+        workflow = AUDIT_WORKFLOW_PATH.read_text(encoding="utf-8")
+        gate = workflow.split("## 6. Convert Candidates Into Findings")[1].split("## 7.")[0]
+        self.assertIn("embedded.md", gate)
+        for path in (REGISTRY_PATH, *[PACKS_ROOT / entry["filename"] for entry in self.registry_entries()]):
+            with self.subTest(reference=path.name):
+                before_reporting = path.read_text(encoding="utf-8").split("## Identity Guard")[0]
+                self.assertIn("`usage: embedded`", before_reporting)
+                self.assertIn("references/embedded.md", before_reporting)
+
+    def test_usage_examples_are_in_the_same_section_across_locales(self):
+        for name in README_FILES:
+            with self.subTest(locale=name):
+                text = (REPO_ROOT / name).read_text(encoding="utf-8")
+                before_focus = text.split("## Focus: UX/UI", 1)[0]
+                examples = before_focus.rsplit("\n## ", 1)[1]
+                self.assertIn("`usage: standalone`", examples)
+                self.assertIn("`usage: embedded`", examples)
 
     def test_entrypoint_stays_bounded_and_routes_detailed_workflow(self):
         skill = SKILL_PATH.read_text(encoding="utf-8")

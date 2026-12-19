@@ -1,6 +1,6 @@
 ---
 name: blindspot-audit
-description: "Project-level blind spot audits and consent-gated BLINDSPOT_LEDGER.md triage. Use when the owner asks to find unknown unknowns, overlooked risks, missing decisions, stale assumptions, or readiness and health gaps beyond their checklist; during unfamiliar-domain planning, cross-project sanity checks, or post-implementation review; and when they ask in any language to organize, close, process, decide, or go through existing ledger rows. For ledger cleanup, collect owner choices before changing awareness, status, decisions, or archives. Do not trigger for routine bug fixes, ordinary code review, formatting, or implementation-only work unless the owner also asks what may be missing or wants the blindspot ledger handled. Works across software, games, writing, research, content, and business projects."
+description: "Find project blind spots: unknown unknowns, overlooked risks, missing decisions, stale assumptions and readiness gaps. Use in any language for a standalone audit or when the owner asks to find omissions while creating or improving a deliverable such as a launch checklist, implementation plan, test plan or story outline. Also use for unfamiliar-domain planning, cross-project sanity checks and post-implementation gap reviews. For requests to organize, close, decide or process existing BLINDSPOT_LEDGER.md rows, collect owner choices before editing. Do not trigger for routine drafting, formatting, ordinary code review, bug fixes or implementation alone. Works across software, games, writing, research, content and business projects."
 ---
 
 # Blindspot Audit
@@ -18,20 +18,43 @@ something material and also knows what is already healthy or safe to defer.
 
 ## Mode Router
 
-Resolve the mode before loading detailed references:
+First identify what the owner wants back, in any language. Explicit usage,
+mode, focus and restrictions take priority. A reply continues the original task;
+recover its question and IDs. Maintaining ledger rows is `ledger-triage`,
+not a usage choice. Reading them as input is not maintenance.
+
+For new work, resolve **usage** independently of mode, scope and focus:
+
+- `usage: standalone`: the audit is the result, even if its subject is a
+  checklist ("Audit this checklist for gaps"). Default for a bare invocation.
+- `usage: embedded`: the check helps produce something else ("Audit the
+  release flow and add missing checks to our launch plan"). A request to
+  inspect **for** a deliverable does not imply a second output.
+  Read `references/embedded.md`; use existing
+  tracking as read-only evidence. No ledger writes, awareness interview or
+  separate audit report. Return to the parent task after the evidence pass.
+- If both outputs are requested without an explicit usage, run one standalone
+  audit. Reuse its evidence and the integration rules in `references/embedded.md`
+  for the other output. Never infer permission for additional writes.
+
+Use the owner's meaning, not keywords or the host's default prompt. A
+request for gaps alone is standalone; ordinary editing alone needs neither.
+If the output is unclear, offer the additions inline rather than writing
+an unrequested file. Ask only if the distinction changes the work.
+
+Then choose how to inspect:
 
 - `normal`: the default when the owner requests a blindspot audit without a
-  depth, phase, or maintenance mode. Read the ledger, inventory, core owner
-  docs, and representative evidence, then rank only material findings.
+  depth, phase, or maintenance mode. Inspect representative evidence.
 - `ledger-triage`: maintain an existing `BLINDSPOT_LEDGER.md`. Read
   `references/ledger-triage.md` first. Do not run a fresh audit and do not edit
   decisions, awareness, status, or archive rows before owner choices.
 - `deep`: inspect representative docs, code, tests, config, operations, and
   current outside expectations before ranking findings.
-- `quick`: use core docs, inventory, and the ledger; return only the strongest
-  signals.
-- `focus: <domain>`: narrow the selected base mode to one domain. When no base
-  mode is named, use `normal`. Read `references/packs/index.md`, resolve one
+- `quick`: use core docs, inventory and any ledger for the strongest signals.
+- `focus: <domain>`: narrow the selected base mode to one domain, including
+  a clear natural-language request. Without an explicit base mode, use
+  `normal`. Read `references/packs/index.md`, resolve one
   registered Focus ID, and load exactly one matching pack. Never invent an
   unknown pack.
 - `planning`: surface decisions that could change data, interfaces, UX,
@@ -41,18 +64,12 @@ Resolve the mode before loading detailed references:
 - `interview`: ask one owner question at a time when the answer materially
   changes architecture, workflow, scope, or risk.
 
-`scoped` is a boundary modifier, not a depth mode. Apply the named document,
-feature, module, or folder boundary to `normal`, `quick`, `deep`, planning, or
-post-implementation behavior.
+`scoped` is a boundary modifier, not a depth mode. A named inspection
+target narrows the search; a destination file alone does not.
 
-Infer the mode from ordinary owner wording. Requests to organize, close,
-process, decide, or go through existing ledger items imply `ledger-triage` even
-when the owner does not know that mode name. A plain audit request defaults to
+Requests to organize, close, process, decide, or go through existing ledger
+items imply `ledger-triage`. A plain audit request defaults to
 `normal`. `ledger-triage` never composes with `focus`.
-
-An answer to a previous question continues that interview, not a new audit
-or triage run. Recover the original question and item IDs first. Skip the
-audit Quick Start for follow-ups and ledger maintenance.
 
 When the owner says "the same focus as before" without naming it, follow the
 resolution rule in `references/packs/index.md`; do not guess across multiple
@@ -60,7 +77,8 @@ plausible prior focuses.
 
 ## Reference Router
 
-Load only what this run needs:
+Load only what this run needs. For embedded work follow the short reading
+path in `references/embedded.md` instead of the audit lifecycle below.
 
 - Normal, quick, deep, planning, post-implementation, interview, scoped, or
   focus audit: read `references/audit-workflow.md`.
@@ -79,10 +97,6 @@ Load only what this run needs:
   interview or audit guard. Resume at Applying Collected Decisions.
 - Only for the packaged triage board: `references/ledger-triage-board.md`.
 - Report format and interview examples: `references/report-template.md`.
-
-These references are part of the skill contract, not optional background. A
-host that reads only the first part of this file should still see the mode and
-the exact next reference within the first 100 lines.
 
 ## Packaged Helper Map
 
@@ -125,12 +139,13 @@ the evidence only supports a candidate.
 1. **Owner tracking docs filter findings.** README, TODO, roadmap, checklist,
    issue, decision, and ledger entries covering the same consequence are
    known work. If only the topic is familiar, isolate the new impact.
-2. **Cap the main list at 3-7, never a quota.** Rank by consequence and the likelihood
-   that the owner is genuinely unaware. Put overflow in a short watchlist.
+2. **Cap new findings at 3-7, never a quota.** Rank by consequence and the
+   likelihood the owner is unaware. This never caps the requested deliverable.
 3. **Absence is only a signal.** A missing artifact becomes a finding only when
    this project has a concrete consequence and a cheap confirmation path.
-4. **Always report trust-building evidence.** Include both "Checked and well
-   covered" and "Skippable for now", with a re-check trigger for every skip.
+4. **Keep evidence of coverage.** Standalone reports include "Checked and well
+   covered" and "Skippable for now", with re-check triggers. In embedded work,
+   respect existing coverage and skips without adding report sections.
 5. **Explain before classifying awareness.** Use the owner's language and
    everyday consequence before jargon. "I do not understand" means re-explain
    without changing awareness; it does not mean `unknown_unknown`.
@@ -150,6 +165,10 @@ the evidence only supports a candidate.
     archive, or resolve findings on the owner's behalf.
 
 ## Quick Start
+
+Standalone audits only. Skip this lifecycle for embedded work, ledger
+maintenance and replies. Honor explicit limits on files and interviews.
+If ledger writes are excluded, omit ledger steps, not the audit itself.
 
 1. Resolve mode, project root, audit boundary, host capabilities, and owner
    language. Read the references selected by the routers above.
@@ -235,6 +254,8 @@ safest reversible assumption and label it.
 
 ## Findings And Owner Response
 
+These report and interview rules are for standalone audits only.
+
 Every finding states:
 
 - the everyday consequence and what may be missing.
@@ -280,7 +301,8 @@ report-only columns or mass-normalize it without owner approval.
 
 ## During Implementation
 
-When an audit accompanies implementation, use
+For embedded checks, follow the requested task's format and write permissions.
+When a standalone audit accompanies implementation, use
 `templates/implementation-notes.md` for assumptions, plan deviations, edge
 cases, tradeoffs, and open questions. A post-implementation audit compares
 those notes with the approved plan, actual diff, and verification evidence.

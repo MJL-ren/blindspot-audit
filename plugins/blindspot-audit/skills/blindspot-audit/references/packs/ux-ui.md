@@ -12,6 +12,10 @@ Contents: [Activation](#activation-and-applicability) |
 
 ## Activation And Applicability
 
+For `usage: embedded`, use relevant checks and evidence limits to improve
+the requested output. Follow `references/embedded.md` instead of interviewing,
+reporting or recording coverage. Keep design preferences open unless decided.
+
 Use this pack for a meaningful user-facing visual or interactive surface:
 web apps, sites, desktop and mobile app UIs, game menus/HUDs, and tool UIs.
 Load it only for a `focus: ux-ui` run or a weak-domain escalation in `deep`
@@ -39,10 +43,9 @@ below is an awareness question in disguise:
   DECIDED about dark mode - was this a choice or a blind spot?"
 - The prescription is a decision or cheapest check, not an implementation
   order. A recorded "we skip dark mode because X" is a full success.
-- Findings still pass the four-unknowns frame, the evidence rule, the
-  3-7 cap, stage fit, and the owner-awareness interview. A prototype
-  fails the stage test for most polish-level probes - but NOT for the
-  awareness question itself, which is free at any stage.
+- Keep the four-unknowns frame, evidence rule, 3-7 cap and stage fit.
+  Standalone audits include the owner-awareness interview. A prototype
+  can warrant a question without needing production-level polish.
 
 ## Surface Map
 
@@ -218,7 +221,7 @@ territory - that split is why both belong in one prescription list.
 
 ## Reporting And Coverage
 
-Focus-run reports follow the normal template with `scope: focus/ux-ui`
+Standalone reports follow the normal template with `scope: focus/ux-ui`
 in the header. The awareness interview matters MORE here than in full
 audits: expect a high share of `unknown_unknown` from engineer-owners and
 translate every finding to plain consequences (SKILL.md Core Invariant 5 - "users on

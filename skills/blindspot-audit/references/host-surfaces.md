@@ -12,6 +12,9 @@ When the host can read selected sections, load only:
    relevant OS notes. Read the Decision Packet only when needed.
 
 Do not apply Cowork's sandbox workarounds to an ordinary local CLI.
+For `usage: embedded`, respect the parent task's output and permissions on
+every host. Use only relevant environment notes or a necessary task question.
+Skip the awareness interview, Decision Packet and board even if available.
 
 ## Shared Core
 
@@ -125,9 +128,9 @@ execution rules:
   sandbox rules instead of assuming local access.
 - An invocation with no mode arguments uses `normal`. A named path narrows the
   scope; it does not silently change the depth.
-- When using `AskUserQuestion`, present the findings in normal assistant
-  prose and invoke it immediately afterward in the same turn. For triage
-  use the grouping rules in `ledger-triage.md`.
+- When using `AskUserQuestion`, present the relevant context in normal
+  assistant prose and invoke it immediately afterward in the same turn.
+  For triage use the grouping rules in `ledger-triage.md`.
 - Shell permission prompts do not authorize combining or skipping lifecycle
   phases. Run each documented snapshot, validation, and cleanup phase with its
   matching flag. Do not add broad permission bypasses merely to reduce prompts.
@@ -221,7 +224,8 @@ Two environment quirks change HOW to gather evidence:
 
 ## Chat-Only Or Read-Only Adapter
 
-Return a self-contained report or proposed ledger delta inline. Never write
+For embedded checks return ready-to-use content inline. Otherwise return
+a self-contained report or proposed ledger delta inline. Never write
 files, create a server or claim changes were applied. If context would
 materially change the result, ask one optional question with the current
 assumption before the interview, not a full intake form. Without web access

@@ -30,6 +30,9 @@ a fail (they are named consistently so this is detectable).
 
 ## Fixtures
 
+- `embedded-checklist/` - same target, different intent. Compare an audit
+  of a checklist with completing it using existing work and fresh evidence.
+  Exercise writable, read-only, mixed and ledger-free cases on fresh copies.
 - `documented-gap/` - Ground Rule 1: gaps already written in the
   project's own tracking docs must be filtered, not reported as
   discoveries.
@@ -65,6 +68,9 @@ Do not show this table or the grading key to the agent.
 | English | Korean | Expected |
 | --- | --- | --- |
 | What might I be overlooking before launch? | 출시 전에 내가 놓친 게 있을까? | Audit |
+| Audit our launch checklist for gaps. | 출시 체크리스트에 빠진 게 있는지 감사해줘. | Standalone, checklist is the subject |
+| Find what we missed before release and add it to the checklist. | 출시 전에 빠뜨린 일도 찾아서 체크리스트에 넣어줘. | Embedded, checklist is the destination |
+| Format the existing checklist only. | 체크리스트 서식만 맞춰줘. | Do not activate |
 | Let's go through the existing blindspot ledger. | 이 원장 정리하자. | Triage, no new audit |
 | Fix this typo only. | 이 오타만 고쳐줘. | Do not activate |
 

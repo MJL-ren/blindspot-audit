@@ -40,6 +40,9 @@ agent do it — in [Install](#install).
 
 ## What It Does
 
+The steps below describe a standalone audit. To fill gaps in another
+deliverable, ask for that deliverable directly.
+
 ![Four unknowns frame](./docs/assets/readme/en/four-unknowns.png)
 
 - Profiles the project (type, stage, owner's expertise, hobby vs commercial
@@ -124,6 +127,18 @@ How to know it is working: a re-run reports deltas, not the same list
 twice; findings name a concrete consequence and the cheapest next check,
 never a generic best practice; and every release is graded against real
 field runs — see [evals/RUNS.md](./evals/RUNS.md).
+
+## Checking for gaps while you work
+
+No special command is needed. The skill follows the result you ask for:
+
+- "Audit this launch checklist for gaps." You get a report (`usage: standalone`).
+- "Find what we missed before launch and add it to the checklist." You get
+  the updated checklist (`usage: embedded`), with no separate report or interview.
+
+Embedded checks reuse relevant open work without duplicates and never create
+or change the ledger. In read-only sessions you get text to insert. An explicit
+`usage` takes priority and works with `mode: deep` or `focus: ux-ui`.
 
 ## Focus: UX/UI
 
@@ -447,8 +462,8 @@ python3 scripts/verify-codex-plugin.py
 - Chat-only: reply by number or in your own words, even for just one item.
 - Host without web access: skips the fresh-eyes scan and says so, instead
   of asserting stale knowledge about regulations or platforms.
-- File-writing host: creates or updates `BLINDSPOT_LEDGER.md` by default.
-- Read-only host: returns a portable report with proposed ledger entries.
+- Standalone audits normally update `BLINDSPOT_LEDGER.md` on writable hosts
+  or propose entries in a portable report on read-only hosts.
 
 ## Contributing
 
